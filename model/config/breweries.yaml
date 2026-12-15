@@ -1,0 +1,37 @@
+# Virtual brewery configurations (NOT measured plants).
+# Every value here is an engineering design assumption (evidence class D) chosen to give
+# physically feasible schedules at the indicative annual outputs of the research architecture
+# (10 000 / 100 000 / 1 000 000 hL/year). Feasibility (tank occupancy, realised output) is
+# checked by tests/test_events.py and reported in 05_Results.
+# Times: hours. Weekdays: 0 = Monday ... 6 = Sunday.
+
+B1:
+  label: "Small-scale (~10 000 hL/yr)"
+  brew_volume_hL: 30            # cold wort cast per brew
+  brew_days: [0, 1, 2, 3]       # Mon-Thu
+  brew_starts_h: [7.0, 11.0]    # two brews per brew day (8 brews/week)
+  brewhouse_cycle_h: 5.0        # brew start -> cast-out of cold wort
+  brews_per_tank: 1             # unitank holds one brew
+  n_tanks: 22                   # weekend deferral lengthens B1 cycles (checked in tests)
+  cellar_window: {days: [0, 1, 2, 3, 4], start_h: 7.0, end_h: 15.0}   # staffed cellar/CIP shift
+  packaging_window: {days: [1, 3], start_h: 7.0, end_h: 15.0}
+B2:
+  label: "Medium-scale (~100 000 hL/yr)"
+  brew_volume_hL: 100
+  brew_days: [0, 1, 2, 3, 4]
+  brew_starts_h: [5.0, 8.0, 11.0, 14.0]   # 4 brews/day, 20 brews/week
+  brewhouse_cycle_h: 6.0
+  brews_per_tank: 4
+  n_tanks: 14
+  cellar_window: {days: [0, 1, 2, 3, 4, 5], start_h: 6.0, end_h: 22.0}
+  packaging_window: {days: [0, 1, 2, 3, 4], start_h: 6.0, end_h: 22.0}
+B3:
+  label: "Large-scale (~1 000 000 hL/yr)"
+  brew_volume_hL: 300
+  brew_days: [0, 1, 2, 3, 4, 5]
+  brew_starts_h: [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0]  # 12 brews/day
+  brewhouse_cycle_h: 6.0
+  brews_per_tank: 4
+  n_tanks: 46
+  cellar_window: {days: [0, 1, 2, 3, 4, 5, 6], start_h: 0.0, end_h: 24.0}   # 24/7 cellar
+  packaging_window: {days: [0, 1, 2, 3, 4, 5], start_h: 0.0, end_h: 24.0}

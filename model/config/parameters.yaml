@@ -1,0 +1,55 @@
+# Epistemic (outer-loop) parameters. Each has: dist (uniform|loguniform), low, high, nominal,
+# unit, evidence class (A measured, B aggregated statistic, C physically derived, D engineering
+# assumption) and source keys (see 02_References/Source_Register.csv). Ranges are declared as
+# assumptions where only min-max information exists; uniform priors are used because no source
+# reports distribution shape (robustness to the shape is tested in run_sensitivity.py).
+epistemic:
+  ABV_pct:        {dist: uniform, low: 4.5,  high: 5.5,  nominal: 5.0,  unit: "% v/v",      class: D, src: [], note: "lager-type beer assumed"}
+  real_extract_pct: {dist: uniform, low: 3.0, high: 4.5, nominal: 3.75, unit: "% w/w",      class: D, src: [], note: "residual extract of finished beer"}
+  k_extract:      {dist: uniform, low: 1.067, high: 1.185, nominal: 1.12, unit: "g COD/g",   class: C, src: [], note: "glucose (1.067) to polysaccharide (1.185) stoichiometry"}
+  plato_wort:     {dist: uniform, low: 11.0, high: 13.0, nominal: 12.0, unit: "degP",       class: D, src: [], note: "original gravity"}
+  slurry_kg_per_hL: {dist: uniform, low: 1.5, high: 3.0, nominal: 2.25, unit: "kg/hL",      class: B, src: [LUKA2024, JAEG2020], note: "spent yeast slurry generated"}
+  yeast_DM:       {dist: uniform, low: 0.10, high: 0.15, nominal: 0.125, unit: "kg DM/kg",  class: B, src: [LUKA2024, OLAJ2020], note: "85-90 % water in slurry"}
+  k_COD_yeast:    {dist: uniform, low: 1.25, high: 1.35, nominal: 1.30, unit: "kg COD/kg DM", class: B, src: [LUKA2024], note: "yeast biomass COD"}
+  cell_water:     {dist: uniform, low: 0.65, high: 0.75, nominal: 0.70, unit: "kg/kg wet cells", class: D, src: [], note: "intracellular water; separates cell mass from interstitial beer (avoids double counting)"}
+  f_drain:        {dist: uniform, low: 0.10, high: 0.60, nominal: 0.35, unit: "-",          class: D, src: [LUKA2024, JAEG2020], note: "fraction of spent yeast slurry reaching the sewer at baseline"}
+  transfer_loss:  {dist: uniform, low: 0.005, high: 0.030, nominal: 0.015, unit: "hL/hL tank", class: D, src: [OLAJ2020, BA2017], note: "tank bottoms, filtration start/end and push losses"}
+  wort_loss:      {dist: uniform, low: 0.005, high: 0.030, nominal: 0.015, unit: "hL/hL wort", class: D, src: [BA2017], note: "hot-trub/whirlpool and last-runnings losses to drain"}
+  pack_loss:      {dist: uniform, low: 0.003, high: 0.015, nominal: 0.008, unit: "hL/hL packaged", class: D, src: [BA2017], note: "filler, rejects, line purges"}
+  cip_water_ratio: {dist: uniform, low: 0.20, high: 1.00, nominal: 0.40, unit: "hL/hL tank volume", class: B, src: [BA2017], note: "600-3000 L per 3000 L vessel; single-use 1200 L"}
+  cip_film:       {dist: uniform, low: 0.0005, high: 0.003, nominal: 0.0015, unit: "hL beer/hL tank", class: D, src: [], note: "residual product film removed by pre-rinse"}
+  bh_water:       {dist: uniform, low: 0.40, high: 0.90, nominal: 0.60, unit: "hL/hL wort", class: B, src: [OLAJ2020, BA2017], note: "brewhouse rinse+CIP water to drain"}
+  filt_water:     {dist: uniform, low: 0.05, high: 0.20, nominal: 0.10, unit: "hL/hL tank", class: D, src: [], note: "filtration/BBT flushing water per transfer"}
+  pack_water:     {dist: uniform, low: 0.60, high: 1.80, nominal: 1.20, unit: "hL/hL packaged", class: B, src: [BA2017, OLAJ2020], note: "packaging share ~38 % of water use"}
+  util_water:     {dist: uniform, low: 0.40, high: 1.20, nominal: 0.80, unit: "hL/hL packaged", class: B, src: [BA2017], note: "utilities share ~20 % of water use"}
+  util_COD_mgL:   {dist: uniform, low: 30.0, high: 150.0, nominal: 80.0, unit: "mg/L",      class: D, src: [], note: "RO reject, blowdown, sanitary"}
+  evap_frac:      {dist: uniform, low: 0.04, high: 0.10, nominal: 0.07, unit: "hL/hL wort", class: D, src: [PETE2022], note: "wort boiling evaporation"}
+  grain_water:    {dist: uniform, low: 0.15, high: 0.25, nominal: 0.20, unit: "hL/hL wort", class: B, src: [PETE2022], note: "water leaving with spent grain (0.235 bbl/bbl in PETE2022)"}
+
+# Aleatory (inner-loop) variability: coefficients of variation of multiplicative lognormal
+# shocks (mean 1) and timing distributions. Class D unless noted.
+aleatory:
+  cv_event_volume: 0.20
+  cv_event_mass: 0.25
+  cv_slurry: 0.20
+  primary_ferm_d: {mean: 6.5, sd: 0.75, min: 4.5}
+  maturation_d:   {mean: 7.0, sd: 1.0,  min: 4.0}
+  transfer_delay_h: {low: 2.0, high: 12.0}
+  brew_delay_h:   {mean: 0.25}          # exponential start delay
+  cv_daily_utility: 0.15
+  durations_min:
+    yeast: [20, 40]
+    transfer: [30, 60]
+    cip_ferm: [90, 180]
+    cip_bbt: [90, 150]
+    bh_rinse: [45, 90]
+    wort_loss: [20, 40]
+    filt: [60, 120]
+  yeast_crop_split: 0.6     # share of slurry cropped at end of primary fermentation
+  flush_per_kg_slurry_L: 2.0 # flush water accompanying drained slurry (L/kg)
+  push_water_frac: 0.01     # water used to push beer per transfer (hL/hL tank)
+
+simulation:
+  dt_min: 15
+  warmup_d: 28
+  horizon_d: 90

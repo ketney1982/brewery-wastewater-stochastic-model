@@ -1,0 +1,36 @@
+# Predefined scenarios (no optimisation). Percentages are experimental levels taken from the
+# research architecture; their bases are defined explicitly.
+#  water_red: fractional reduction of water in ELIGIBLE operations = brewhouse rinse/CIP,
+#             fermenter and BBT CIP, filtration flushing, transfer push water, yeast flush water
+#             and packaging water. Utilities, product water, evaporation and spent-grain water
+#             are NOT eligible. Base: the S0 volume of each eligible event.
+#  cip_reuse: fraction of CIP water supplied by recovered final-rinse water (recovery efficiency
+#             and purge handled in scenarios.py).
+#  yeast_seg: fractional reduction of the spent-yeast slurry mass that would otherwise reach the
+#             sewer (base: S0 drained mass f_drain * slurry).
+#  beer_loss_red: fractional reduction of transfer/filtration and packaging beer losses (base: S0).
+#  schedule: high-strength streams (yeast, transfer losses) routed to a holding tank and released
+#            at constant rate.
+#  equalization: end-of-pipe perfectly mixed equalisation tank.
+S0:  {name: "Baseline operation"}
+S1:  {name: "Moderate water conservation", water_red: 0.10}
+S2:  {name: "Intensive water conservation", water_red: 0.20}
+S3:  {name: "Advanced water conservation", water_red: 0.30}
+S4:  {name: "CIP water reuse", cip_reuse: 0.40}
+S5:  {name: "Moderate yeast segregation", yeast_seg: 0.50}
+S6:  {name: "Advanced yeast segregation", yeast_seg: 0.90}
+S7:  {name: "Beer loss prevention", beer_loss_red: 0.25}
+S8:  {name: "Discharge scheduling", schedule: true}
+S9:  {name: "Flow equalization", equalization: true}
+S10: {name: "Integrated pollution prevention", water_red: 0.20, yeast_seg: 0.90, beer_loss_red: 0.25}
+S11: {name: "Integrated environmental management", water_red: 0.20, cip_reuse: 0.40, yeast_seg: 0.90, beer_loss_red: 0.25, schedule: true, equalization: true}
+
+options:
+  reuse_recovery_eff: 0.80      # share of diverted final rinse actually reused (rest = purge to drain)
+  reuse_return_COD_mgL: 100.0   # COD carried by recovered rinse water back into the CIP pre-rinse (D)
+  holding_tank_hours: 24.0      # S8: holding tank sized for 24 h of expected high-strength volume; release over 24 h
+  eq_residence_d: 0.5           # S9: equalisation volume = 0.5 x mean daily flow (D)
+  duration_mode: fixed          # fixed: event duration unchanged when volume is reduced; proportional: duration scales with volume
+  cod_coreduction: 0.0          # beta: fraction of the water reduction also removing COD mass in eligible CIP events
+  kappa: [1.25, 1.5, 2.0, 2.5, 3.0]   # organic capacity thresholds as multiples of the S0 mean load (same draw)
+  kappa_primary: 2.0

@@ -1,0 +1,57 @@
+"""Main hierarchical Monte Carlo experiment (S0-S11, B1-B3).
+
+Usage: python model/run_simulation.py [--K 500] [--R 20] [--configs B1 B2 B3] [--tag main]
+Writes results/Raw_Simulation/mc_<tag>_<config>.parquet (one row per trajectory x scenario)
+and results/Raw_Simulation/mc_<tag>_metadata.json.
+"""
+import argparse
+import json
+import platform
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "model" / "src"))
+
+import numpy as np          # noqa: E402
+import pandas as pd         # noqa: E402
+import scipy                # noqa: E402
+
+from sbrew import monte_carlo  # noqa: E402
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--K", type=int, default=500)
+    ap.add_argument("--R", type=int, default=20)
+    ap.add_argument("--configs", nargs="+", default=["B1", "B2", "B3"])
+    ap.add_argument("--tag", default="main")
+    ap.add_argument("--base", type=int, default=20261215)
+    ap.add_argument("--processes", type=int, default=2)
+    ap.add_argument("--dt", type=float, default=None)
+    ap.add_argument("--duration_mode", default=None)
+    ap.add_argument("--beta", type=float, default=None)
+    ap.add_argument("--mass_profile", default="rect")
+    ap.add_argument("--prior", default="uniform")
+    ap.add_argument("--dependence", default="independent")
+    ap.add_argument("--eq_residence", type=float, default=None)
+    ap.add_argument("--scenarios", nargs="+", default=None)
+    a = ap.parse_args()
+    out = ROOT / "results" / "Raw_Simulation"
+    out.mkdir(parents=True, exist_ok=True)
+    opt = {}
+    if a.duration_mode: opt["duration_mode"] = a.duration_mode
+    if a.beta is not None: opt["cod_coreduction"] = a.beta
+    if a.eq_residence is not None: opt["eq_residence_d"] = a.eq_residence
+    meta = dict(vars(a), python=sys.version, numpy=np.__version__, pandas=pd.__version__, scipy=scipy.__version__,
+                platform=platform.platform(), started=time.strftime("%Y-%m-%d %H:%M:%S"), timings={})
+    for c in a.configs:
+        t = time.time()
+        df = monte_carlo.run_design(c, a.K, a.R, base=a.base, scenarios=a.scenarios, prior=a.prior,
+                                    dependence=a.dependence, processes=a.processes, dt_min=a.dt,
+                                    opt_over=opt or None, mass_profile=a.mass_profile)
+        df.to_parquet(out / f"mc_{a.tag}_{c}.parquet", index=False)
+        meta["timings"][c] = round(time.time() - t, 1)
+        print(c, df.shape, meta["timings"][c], "s", flush=True)
+    meta["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    (out / f"mc_{a.tag}_metadata.json").write_text(json.dumps(meta, indent=2))

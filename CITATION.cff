@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or data, please cite the associated article (citation to be added after publication)."
+title: "Stochastic model of fermentation-driven brewery wastewater: code and data"
+version: "1.0.0"
+date-released: "2026-12-15"
+repository-code: "https://github.com/ketney1982/brewery-wastewater-stochastic-model"
+license: MIT
+authors:
+  - family-names: "Ketney"
+    given-names: "Otto"
+    affiliation: "Lucian Blaga University of Sibiu"
+  - family-names: "Păcală"
+    given-names: "Mariana-Liliana"
+    affiliation: "Lucian Blaga University of Sibiu"
+  - family-names: "Begea"
+    given-names: "Mihaela"
+    affiliation: "National University of Science and Technology POLITEHNICA Bucharest"
+keywords: [brewing, wastewater, COD, Monte Carlo, discrete-event simulation, water efficiency]

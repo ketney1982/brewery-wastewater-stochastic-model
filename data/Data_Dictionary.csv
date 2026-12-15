@@ -1,0 +1,28 @@
+file,column,unit,description
+extracted_data.csv,record_id,-,unique record identifier
+extracted_data.csv,source_id,-,key of Source_Register.csv
+extracted_data.csv,source_location,-,page/table/figure where the value is reported
+extracted_data.csv,original_value / original_unit,as published,value as reported
+extracted_data.csv,harmonized_value / harmonized_unit,hL/hL; kg COD/hL; mg/L; kg/kg,converted value (conversion stated in notes)
+extracted_data.csv,evidence_type,A/B/C/D,A measured plant data; B aggregated/compiled; C derived; D assumption
+extracted_data.csv,dataset_role,-,parameterization / consistency check / plausibility constraint / benchmark / context
+mc_<tag>_<cfg>.parquet,config / k / r / scenario,-,configuration; outer epistemic draw; inner aleatory realisation; scenario
+mc_<tag>_<cfg>.parquet,theta_*,see parameters.yaml,epistemic parameter values of draw k
+mc_<tag>_<cfg>.parquet,SFWC / SWWG,hL/hL packaged beer,specific freshwater consumption / wastewater generation (90-day window)
+mc_<tag>_<cfg>.parquet,SCL,kg COD/hL,specific COD load at the treatment inlet (after any storage)
+mc_<tag>_<cfg>.parquet,FWCOD,mg/L,flow-weighted mean COD
+mc_<tag>_<cfg>.parquet,TCL,kg COD/d,mean daily COD load
+mc_<tag>_<cfg>.parquet,PCC / P99C,mg/L,maximum / 99th percentile of 15-min concentration
+mc_<tag>_<cfg>.parquet,POLR,kg COD/h,maximum 15-min load rate
+mc_<tag>_<cfg>.parquet,TPAF15 / TPAF60 / TPAF_day,-,P95 of load / mean load at 15 min / 1 h / 1 d aggregation
+mc_<tag>_<cfg>.parquet,FPDI; ferm_COD_share; ferm_V_share,-,fermentation share of COD over share of volume (source level)
+mc_<tag>_<cfg>.parquet,TCEP_int_k*; TCEP_day_k*; TCEP_traj_k*,-,exceedance probability per interval / per day / per trajectory at L_cap = kappa x S0 mean load
+mc_<tag>_<cfg>.parquet,EOL_k*,kg COD,excess load above L_cap over the window
+mc_<tag>_<cfg>.parquet,TRMI_k*; P_B_given_A_k*,-,masking index; conditional probability of exceedance on apparently compliant days
+mc_<tag>_<cfg>.parquet,daymean_exc_k*,-,share of days whose daily mean exceeds L_cap
+mc_<tag>_<cfg>.parquet,HCEP_day_k*,-,share of days with hydraulic exceedance of kappa x S0 mean flow
+mc_<tag>_<cfg>.parquet,ROL,kg COD/hL,COD segregated at source
+mc_<tag>_<cfg>.parquet,WPDI; R_water; R_COD,-,decoupling index and paired relative reductions vs S0
+mc_<tag>_<cfg>.parquet,stored_V_m3; stored_M_kg,m3; kg,net change of tank inventory over the window (S8/S9/S11)
+mc_<tag>_<cfg>.parquet,eq_overflow_m3; eq_overflow_kg,m3; kg,equalisation-tank overflow in the window
+mc_<tag>_<cfg>.parquet,CV_*; mean_*; weekend_weekday_Q; diurnal_Q_peak_mean,-,benchmark descriptors (S0)

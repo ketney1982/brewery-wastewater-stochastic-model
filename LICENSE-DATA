@@ -1,0 +1,14 @@
+The data files in the folders data/ and results/ of this repository are licensed
+under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+
+Copyright (c) 2026 Otto Ketney, Mariana-Liliana Păcală, Mihaela Begea
+
+You are free to share and adapt the material for any purpose, including
+commercially, provided that you give appropriate credit, provide a link to the
+licence and indicate if changes were made.
+
+Full licence text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+The values in data/extracted_data.csv are numbers reported in published sources;
+each row cites its source. The original publications are not redistributed and
+remain under their own licences (see data/License_Register.csv).
