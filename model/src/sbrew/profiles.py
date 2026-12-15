@@ -30,7 +30,26 @@ def bin_rect(t0: np.ndarray, dur: np.ndarray, total: np.ndarray, n_bins: int, dt
     return _steps_to_bins(t, r, n_bins, dt)
 
 
-def bin_profile(t0, dur, total, n_bins, dt, profile: str = "rect", ff_time=0.25, ff_share=0.6):
+FF_TIME = 0.25     # first-flush profile: share FF_SHARE of the quantity in the first FF_TIME of the duration
+FF_SHARE = 0.6
+
+
+def window_fraction(t0, dur, lo, hi, profile: str = "rect"):
+    """Share of the quantity of each event released inside [lo, hi) for the chosen profile, with exactly the
+    integration used by `bin_profile` (volume: rect; mass: rect or first flush). Because the first-flush profile
+    does not release mass in proportion to time, volume and mass need different weights (audit R07)."""
+    def ov(a, d):
+        d = np.maximum(d, 1e-9)
+        return np.clip((np.minimum(a + d, hi) - np.maximum(a, lo)) / d, 0.0, 1.0)
+    if profile == "rect":
+        return ov(t0, dur)
+    if profile == "firstflush":
+        d1 = dur * FF_TIME
+        return FF_SHARE * ov(t0, d1) + (1.0 - FF_SHARE) * ov(t0 + d1, dur - d1)
+    raise ValueError(profile)
+
+
+def bin_profile(t0, dur, total, n_bins, dt, profile: str = "rect", ff_time=FF_TIME, ff_share=FF_SHARE):
     """Amount per bin for the chosen profile.
 
     rect      : uniform release over the event duration (base model)

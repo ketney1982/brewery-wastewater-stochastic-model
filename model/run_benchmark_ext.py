@@ -2,13 +2,14 @@
 
 These comparisons were specified AFTER the main Monte Carlo had been run and are reported as a
 second, independent benchmark set (decision D48). The model, its priors and its outputs were not
-changed. Raw results are not overwritten: output goes to benchmark_results_ext.csv.
+changed. Raw results are not overwritten: output goes to benchmark_results_ext.csv (the same comparisons are part of
+benchmark_results.csv, which also covers the structural alternatives).
 
 Statistics (chosen to match what each source reports):
   BM14/BM15  DIRO2024  annual specific water use of a large brewery (2019, 2023)  -> SFWC, B3
   BM16       CHEN2022  mean influent COD after ~1.5 d holding, twice-weekly samples -> FWCOD, B1
                        (flow-weighted mean is the closest analogue of a held, mixed stream)
-  BM17       CHEN2022  CV of the same samples (SD/mean)                              -> CV_conc_daily, B1
+  BM17       CHEN2022  CV of the same samples (SD/mean) after a 36-h mixed holding tank -> CV_daily_held36h, B1
   BM18-20    BREF2019  peak flow 2.5-3.5 x average (Sec. 4.3.4)                      -> Qmaxh_over_mean
                        range observation: 'consistent' = model 95% interval overlaps the range
   BM21-26    BREF2019  Table 4.2 departmental specific wastewater volumes (literature
@@ -53,8 +54,8 @@ if __name__ == "__main__":
               "annual specific water use 2023 (after RO-based efficiency measures), ~4.05 Mhl/yr"),
         point("BM16", "CHEN2022", "R042", "B1", "FWCOD", 6761.0, mc["B1"]["FWCOD"].to_numpy(),
               "mean total COD after ~1.5 d holding; ~30,000 hL/yr craft brewery, brewing Mon-Thu"),
-        point("BM17", "CHEN2022", "R042", "B1", "CV_conc_daily", 2966.0 / 6761.0, mc["B1"]["CV_conc_daily"].to_numpy(),
-              "CV (SD/mean) of the same twice-weekly samples"),
+        point("BM17", "CHEN2022", "R042", "B1", "CV_daily_held36h", 2966.0 / 6761.0, mc["B1"]["CV_daily_held36h"].to_numpy(),
+              "CV (SD/mean) of the same twice-weekly samples; daily concentration after a 36-h mixed tank (volume and mass attenuated alike)"),
     ]
     for i, c in enumerate(["B1", "B2", "B3"]):
         rows.append(rng(f"BM{18 + i}", "BREF2019", "R043", c, "Qmaxh_over_mean", 2.5, 3.5,

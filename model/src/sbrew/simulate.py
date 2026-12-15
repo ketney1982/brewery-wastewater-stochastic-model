@@ -19,7 +19,7 @@ from . import indicators as ind
 from .equalization import linear_reservoir, mixed_tank
 from .events import AREA, FERM_TYPES, T, TYPES, add_unrepresented, generate
 from .params import load_yaml, nominal
-from .profiles import bin_profile
+from .profiles import bin_profile, window_fraction
 from .scenarios import apply, hs_mask
 
 _PAR = load_yaml("parameters.yaml")
@@ -80,9 +80,21 @@ def nominal_design(config: str, structure: str = "M0", dt_min: float = 15.0, n_r
 
 
 def overlap_fraction(t0, dur, lo, hi):
-    """Share of a rectangular event lying in [lo, hi) - same integration as the discharge series (C09)."""
+    """Share of a rectangular event lying in [lo, hi) - same integration as the discharge series (C09). In `run`
+    the weights are recomputed after each scenario (durations may change) and separately for volume and mass
+    (`profiles.window_fraction`, audit R07)."""
     dur = np.maximum(dur, 1e-9)
     return np.clip((np.minimum(t0 + dur, hi) - np.maximum(t0, lo)) / dur, 0.0, 1.0)
+
+
+def held_daily_concentration(L, Q, dt, w0, per_day, tau_h=36.0):
+    """Daily flow-weighted COD concentration (mg/L) at the outlet of a mixed holding tank of residence time tau_h.
+    The same linear reservoir acts on the volume and on the COD mass, so the concentration is the ratio of the
+    two outflows (audit R04); for a stream of constant concentration it returns that concentration."""
+    Lh = linear_reservoir(L, tau_h, dt)[w0:]
+    Qh = linear_reservoir(Q, tau_h, dt)[w0:]
+    nd = len(Lh) // per_day
+    return (1000.0 * Lh[: nd * per_day].reshape(nd, per_day).sum(1) / Qh[: nd * per_day].reshape(nd, per_day).sum(1))
 
 
 def masking_surface(L, dt, rate, kappas, per_day):
@@ -122,9 +134,8 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
     ev = build_events(config, th, seed, structure, sp, horizon_h)
     design = nominal_design(config, structure, dtm)
     t_lo, t_hi = 24.0 * sim["warmup_d"], horizon_h
-    w_ev = overlap_fraction(ev.t0, ev.dur, t_lo, t_hi)
     tr = ev.transfers
-    inb = (tr[:, 0] >= t_lo) & (tr[:, 0] < t_hi) if len(tr) else np.zeros(0, bool)
+    inb = (tr[:, 0] >= t_lo) & (tr[:, 0] < t_hi) if len(tr) else np.zeros(0, bool)   # batches packaged inside the window
     beer0 = float(tr[inb, 1].sum()) if len(tr) else np.nan
     inwin_start = (ev.t0 >= t_lo) & (ev.t0 < t_hi)
     n_brews_win = int(((ev.typ == T["wort_loss"]) & inwin_start).sum())
@@ -141,7 +152,10 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
     for s in scen:
         sc = _SC[s]
         d = apply(ev, sc, opt)
-        beer = beer0 + float(d.beer_gain_hL[inwin_start].sum())
+        # window weights after the scenario and per profile: volume (rectangular) and mass (rect or first flush)
+        w_v = window_fraction(d.t0, d.dur, t_lo, t_hi, "rect")
+        w_m = window_fraction(d.t0, d.dur, t_lo, t_hi, mass_profile)
+        beer = beer0 + float(d.beer_gain_hL[inb].sum())
         Q, L = series(d, n_bins, dt, mass_profile)
         stored_V = stored_M = 0.0
         res_ovf = (0.0, 0.0)
@@ -166,9 +180,10 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
             res_ovf = (float(vv[w0:].sum()), float(mv[w0:].sum()))
             Q, L = vo + vv, mo + mv
         Qw, Lw = Q[w0:], L[w0:]
-        Vev = d.V * w_ev; Mev = d.M * w_ev; tev = d.typ
+        Vev = d.V * w_v; Mev = d.M * w_m; tev = d.typ
+        Mrep_ev = (d.M - d.Mu) * w_m; Mu_ev = d.Mu * w_m       # COD of represented / unrepresented origin
         ferm = np.isin(tev, FERM_TYPES)
-        fresh_m3 = float((d.Vw_m3 * w_ev).sum()) + brew_liquor_hL * 0.1
+        fresh_m3 = float((d.Vf_m3 * w_v).sum()) + brew_liquor_hL * 0.1
         res = dict(
             beer_hL=beer,
             SFWC=fresh_m3 * 10.0 / beer,
@@ -186,19 +201,21 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
             TPAF_native=ind.tpaf(Lw, 1),
             TPAF_day=ind.tpaf(Lw, per_day),
             P999L_over_mean=float(np.percentile(Lw, 99.9) / Lw.mean()),
-            FPDI=float((Mev[ferm].sum() / Mev.sum()) / (Vev[ferm].sum() / Vev.sum())),
-            ferm_COD_share=float(Mev[ferm].sum() / Mev.sum()),
+            FPDI=float((Mrep_ev[ferm].sum() / Mev.sum()) / (Vev[ferm].sum() / Vev.sum())),
+            ferm_COD_share=float(Mrep_ev[ferm].sum() / Mev.sum()),
             ferm_V_share=float(Vev[ferm].sum() / Vev.sum()),
-            ROL=float((d.segregated_kg * w_ev).sum() / beer),
-            recovered_hL_per_hL=d.recovered_m3 * 10.0 / beer * sim["horizon_d"] / (horizon_h / 24.0),
+            ROL=float((d.segregated_kg * w_m).sum() / beer),
+            recovered_hL_per_hL=float((d.recovered_ev_m3 * w_v).sum() * 10.0 / beer),
             stored_V_m3=stored_V, stored_M_kg=stored_M, eq_overflow_m3=res_ovf[0], eq_overflow_kg=res_ovf[1],
             occupancy_violations=ev.meta["occupancy_violations"], postponed_brews=ev.meta["postponed_brews"],
+            ops_beyond_shift=ev.meta["ops_beyond_shift"], cip_inv_V_m3=d.cip_inventory[0], cip_inv_M_kg=d.cip_inventory[1],
             gen_COD_kg=float(Mev.sum()), gen_V_m3=float(Vev.sum()),
         )
         for a in AREAS:
             codes = [T[t] for t in TYPES if AREA[t] == a]
             m = np.isin(tev, codes)
-            res[f"COD_share_{a}"] = float(Mev[m].sum() / Mev.sum())
+            m_a = Mrep_ev[m].sum() + (Mu_ev.sum() if a == "unrepresented" else 0.0)   # origin, not releasing event
+            res[f"COD_share_{a}"] = float(m_a / Mev.sum())
             res[f"V_share_{a}"] = float(Vev[m].sum() / Vev.sum())
         if s == "S0":
             refA = dict(Lrate=res["mean_L_kgh"], Qrate=res["mean_Q_m3h"])
@@ -242,14 +259,14 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
         G = np.nanmean(g, axis=1)
         res["mean_grab4"] = float(np.nanmean(G)); res["CV_grab4"] = float(np.nanstd(G) / np.nanmean(G))
         res["mean_grab_inst"] = float(np.nanmean(C))
-        if s == "S0":   # stream held ~1.5 d in a mixed holding tank before sampling (CHEN2022): CSTR on COD mass
-            Lhd = linear_reservoir(L, 36.0, dt)[w0:]
-            Ch = 1000.0 * Lhd[: nd * per_day].reshape(nd, per_day).sum(1) / Qd
+        if s == "S0":   # stream held ~1.5 d in a mixed holding tank before sampling (CHEN2022); the same linear
+            # reservoir (tau = 36 h) acts on volume and COD mass, so the concentration is that of the tank outflow (audit R04)
+            Ch = held_daily_concentration(L, Q, dt, w0, per_day, 36.0)
             res["CV_daily_held36h"] = float(Ch.std() / Ch.mean())
         if keep_series:
             res["_Q"] = Qw; res["_L"] = Lw; res["_dt"] = dt
-            iw = w_ev > 0
-            res["_events"] = dict(t0=d.t0[iw] - t_lo, dur=d.dur[iw], V=d.V[iw], M=d.M[iw], typ=d.typ[iw])
+            iw = (w_v > 0) | (w_m > 0)
+            res["_events"] = dict(t0=d.t0[iw] - t_lo, dur=d.dur[iw], V=d.V[iw], M=d.M[iw], Mu=d.Mu[iw], typ=d.typ[iw])
         out[s] = res
     for s in out:   # WPDI relative to the paired baseline (same epistemic draw, same random streams)
         Rw = 1.0 - out[s]["SFWC"] / out["S0"]["SFWC"]

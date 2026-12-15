@@ -9,7 +9,6 @@ Usage: python model/run_sensitivity.py [--r 40] [--R 8] [--configs B1 B2 B3]
 Output: results/Sensitivity/morris_<config>.csv, morris_raw_<config>.parquet
 """
 import argparse
-import multiprocessing as mp
 import sys
 from pathlib import Path
 
@@ -21,7 +20,7 @@ import pandas as pd                      # noqa: E402
 from SALib.analyze import morris as ma   # noqa: E402
 from SALib.sample import morris as ms    # noqa: E402
 
-from sbrew import params, simulate      # noqa: E402
+from sbrew import monte_carlo, params, simulate      # noqa: E402
 
 OUTPUTS = ["SCL", "FWCOD", "SFWC", "TPAF15", "TCEP_day_k2.0", "TRMI_k2.0", "FPDI", "PCC",
            "WPDI_S2", "dTPAF15_S9", "dSCL_S10"]
@@ -56,7 +55,7 @@ if __name__ == "__main__":
     out_dir.mkdir(parents=True, exist_ok=True)
     for c in a.configs:
         X = ms.sample(problem, N=a.r, num_levels=a.levels, seed=a.base)
-        with mp.get_context("fork").Pool(2) as pool:
+        with monte_carlo.mp_context().Pool(monte_carlo.n_processes()) as pool:
             Y = pool.map(evaluate, [(c, x, a.R, a.base) for x in X], chunksize=8)
         Ydf = pd.DataFrame(Y)
         raw = pd.concat([pd.DataFrame(X, columns=[f"u_{n}" for n in names]), Ydf], axis=1)

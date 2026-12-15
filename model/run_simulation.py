@@ -27,7 +27,7 @@ if __name__ == "__main__":
     ap.add_argument("--configs", nargs="+", default=["B1", "B2", "B3"])
     ap.add_argument("--tag", default="main")
     ap.add_argument("--base", type=int, default=20261215)
-    ap.add_argument("--processes", type=int, default=2)
+    ap.add_argument("--processes", type=int, default=None, help="worker processes (default: SBREW_PROCESSES or 2)")
     ap.add_argument("--dt", type=float, default=None)
     ap.add_argument("--duration_mode", default=None)
     ap.add_argument("--beta", type=float, default=None)

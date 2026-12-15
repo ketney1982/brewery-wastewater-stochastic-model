@@ -9,6 +9,7 @@ that any (k, r) trajectory can be reproduced individually.
 from __future__ import annotations
 
 import multiprocessing as mp
+import os
 from typing import Iterable
 
 import numpy as np
@@ -18,6 +19,16 @@ from scipy import stats
 from . import indicators as ind, params, simulate
 
 CFG_ID = {"B1": 1, "B2": 2, "B3": 3}
+
+
+def mp_context():
+    """Process pool context: fork where available (Linux, macOS), spawn otherwise (Windows)."""
+    return mp.get_context("fork" if "fork" in mp.get_all_start_methods() else "spawn")
+
+
+def n_processes(default: int = 2) -> int:
+    """Number of worker processes: environment variable SBREW_PROCESSES, otherwise `default`."""
+    return int(os.environ.get("SBREW_PROCESSES", default))
 
 
 def outer_draws(config: str, K: int, base: int, prior: str = "uniform", dependence: str = "independent"):
@@ -94,13 +105,14 @@ def _task(a):
 
 
 def run_design(config: str, K: int, R: int, base: int = 20261215, scenarios: Iterable[str] | None = None,
-               prior: str = "uniform", dependence: str = "independent", processes: int = 2, **kw):
+               prior: str = "uniform", dependence: str = "independent", processes: int | None = None, **kw):
+    processes = n_processes() if processes is None else processes
     thetas, _ = outer_draws(config, K, base, prior, dependence)
     sps = structural_draws(config, K, base)
     simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0)   # computed once before forking
     tasks = [(config, k, R, thetas[k], base, scenarios, kw, sps[k]) for k in range(K)]
     if processes > 1:
-        with mp.get_context("fork").Pool(processes) as pool:
+        with mp_context().Pool(processes) as pool:
             res = pool.map(_task, tasks, chunksize=max(1, len(tasks) // (processes * 25)))
     else:
         res = [_task(t) for t in tasks]

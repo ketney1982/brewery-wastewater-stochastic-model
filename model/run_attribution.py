@@ -1,7 +1,8 @@
 """Attribution of short-term load peaks to source areas (H2), baseline S0, under the reference model and
 the structural alternatives M1-M4 (audit J.5).
 
-Attribution is made at the point of discharge from the production areas (before end-of-pipe
+The unrepresented COD of M1/M4 is attributed to the area "unrepresented" by its recorded origin, not to the area of
+the event that releases it. Attribution is made at the point of discharge from the production areas (before end-of-pipe
 equalisation). Under M2 each area's load is routed through the same linear collection reservoir,
 which is linear, so the area loads act as conserved numerical tracers and the shares refer to the
 inlet of the treatment plant. For each trajectory: share of each area in (i) all load, (ii) intervals
@@ -9,7 +10,6 @@ above the trajectory's 95th load percentile, (iii) intervals exceeding 2 x mean 
 Design: K = 100 outer draws x R = 10 per structure.
 Output: results/Statistical/peak_attribution.parquet
 """
-import multiprocessing as mp
 import sys
 from pathlib import Path
 
@@ -42,7 +42,13 @@ def one(a):
     L = {}; Q = {}
     for area in AREAS:
         m = np.isin(ev.typ, [T[t] for t in TYPES if AREA[t] == area])
-        l = bin_rect(ev.t0[m], ev.dur[m], ev.M[m], n, dt); q = bin_rect(ev.t0[m], ev.dur[m], V[m], n, dt)
+        # the origin of the COD decides the area: represented COD by the type of the releasing event, unrepresented
+        # COD (structure M1) by its recorded origin, even when it is released together with a cleaning event (audit R01)
+        if area == "unrepresented":
+            l = bin_rect(ev.t0, ev.dur, ev.Mu, n, dt)
+        else:
+            l = bin_rect(ev.t0[m], ev.dur[m], ev.Mrep[m], n, dt)
+        q = bin_rect(ev.t0[m], ev.dur[m], V[m], n, dt)
         if sp["atten_tau_h"] > 0:
             l = linear_reservoir(l, sp["atten_tau_h"], dt); q = linear_reservoir(q, sp["atten_tau_h"], dt)
         L[area] = l[w0:]; Q[area] = q[w0:]
@@ -65,7 +71,7 @@ if __name__ == "__main__":
         th, _ = monte_carlo.outer_draws(c, K, base)
         sps = monte_carlo.structural_draws(c, K, base)
         for structure in ["M0", "M1", "M2", "M3", "M4"]:
-            with mp.get_context("fork").Pool(2) as pool:
+            with monte_carlo.mp_context().Pool(monte_carlo.n_processes()) as pool:
                 rows += pool.map(one, [(c, k, r, th[k], sps[k], structure, base) for k in range(K) for r in range(R)], chunksize=20)
     df = pd.DataFrame(rows)
     out = ROOT / "results" / "Statistical"; out.mkdir(parents=True, exist_ok=True)

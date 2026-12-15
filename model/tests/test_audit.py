@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from sbrew import monte_carlo, params, simulate                    # noqa: E402
-from sbrew.events import T, generate                               # noqa: E402
+from sbrew.events import T, defer, generate                        # noqa: E402
 from sbrew.indicators import aggregate                             # noqa: E402
 from sbrew.scenarios import apply                                  # noqa: E402
 
@@ -62,20 +62,194 @@ def test_packaging_inventory_conservation(cfg):
     assert np.all(tr[:, 0] >= tr[:, 3] + 24.0 - 1e-9)        # packaged after >= 24 h in the BBT
 
 
-def test_product_loss_prevention_balance_and_functional_unit():
+def _pvol(d, ev=None):
+    """Product-derived liquid to the sewer per event (hL): total volume minus the water component."""
+    return d.V * 10.0 - d.Vw_m3 * 10.0
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+@pytest.mark.parametrize("scen", ["S7", "S10", "S11"])
+def test_recovered_beer_conserved_along_the_batch_chain(cfg, scen):
+    """R02: beer that is no longer lost must reappear as packaged product, as extra residual film in the bright-beer
+    tank cleaning and as extra packaging loss, so that the product liquid of every batch is conserved."""
+    th = params.nominal()
+    ev = generate(BR[cfg], th, np.random.SeedSequence([21]), PAR, H)
+    d0 = apply(ev, SC["S0"], SC["options"]); ds = apply(ev, SC[scen], SC["options"])
+    tr = ev.transfers
+    # batches that are packaged inside the horizon (the saved beer of the others stays in the tank at the end)
+    chain = np.zeros(len(ev), bool)
+    chain[tr[:, 4].astype(int)] = True; chain[tr[:, 5].astype(int)] = True; chain[tr[:, 6].astype(int)] = True
+    tot0 = _pvol(d0)[chain].sum() + tr[:, 1].sum()
+    tots = _pvol(ds)[chain].sum() + (tr[:, 1] + ds.beer_gain_hL).sum()
+    assert tots == pytest.approx(tot0, rel=1e-10)
+    assert ds.beer_gain_hL.min() >= 0 and ds.beer_gain_hL.sum() > 0
+    # the extra loss at the filler carries the COD of beer (same strength as the baseline packaging loss)
+    for ty in (T["transfer"], T["packaging"]):
+        m = ev.typ == ty
+        np.testing.assert_allclose(ds.M[m], _pvol(ds)[m] * ev.meta["C_beer"] * 0.1, rtol=1e-9)
+    # packaging water per hL packaged is unchanged by the scenario (it follows the beer actually packaged)
+    pk = ev.typ == T["packaging"]; r = float(SC[scen].get("water_red", 0.0))
+    w0 = d0.Vw_m3[pk].sum() * 10.0 / tr[:, 1].sum()
+    ws = ds.Vw_m3[pk].sum() * 10.0 / (tr[:, 1] + ds.beer_gain_hL).sum()
+    assert ws == pytest.approx(w0 * (1.0 - r), rel=1e-9)
+
+
+def test_functional_unit_counts_recovered_beer_when_packaged():
     th = params.nominal()
     out = simulate.run("B2", th, np.random.SeedSequence([13]), scenarios=["S0", "S2", "S7"])
     ev = generate(BR["B2"], th, np.random.SeedSequence([13]), PAR, H)
-    d0 = apply(ev, SC["S0"], SC["options"]); d7 = apply(ev, SC["S7"], SC["options"])
+    d7 = apply(ev, SC["S7"], SC["options"])
     lo = 24.0 * PAR["simulation"]["warmup_d"]
-    win = (ev.t0 >= lo) & (ev.t0 < H)
-    saved_tr = ((ev.Vp - (d7.V * 10.0 - ev.Vw)) * (ev.typ == T["transfer"]) * win).sum()
-    saved_pk = ((ev.Vp - (d7.V * 10.0 - ev.Vw)) * (ev.typ == T["packaging"]) * win).sum()
-    expect = saved_tr * (1.0 - th["pack_loss"]) + saved_pk
-    assert out["S7"]["beer_hL"] - out["S0"]["beer_hL"] == pytest.approx(expect, rel=1e-9)
+    tr = ev.transfers
+    inb = (tr[:, 0] >= lo) & (tr[:, 0] < H)
+    assert out["S7"]["beer_hL"] - out["S0"]["beer_hL"] == pytest.approx(d7.beer_gain_hL[inb].sum(), rel=1e-12)
     assert out["S7"]["beer_hL"] > out["S0"]["beer_hL"]
     assert out["S2"]["beer_hL"] == out["S0"]["beer_hL"]
-    assert np.allclose(d0.M, ev.M)
+    assert np.allclose(apply(ev, SC["S0"], SC["options"]).M, ev.M)
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+def test_packaging_never_precedes_availability_of_beer(cfg):
+    """R06: the packaging discharge of a batch starts at a packaging block that begins at least 24 h after the
+    transfer, so no packaging water or loss is generated before the beer exists."""
+    ev = generate(BR[cfg], params.nominal(), np.random.SeedSequence([22]), PAR, H)
+    tr = ev.transfers
+    ipk = tr[:, 5].astype(int)
+    assert np.all(ev.typ[ipk] == T["packaging"])
+    np.testing.assert_allclose(ev.t0[ipk], tr[:, 0])
+    assert np.all(ev.t0[ipk] >= tr[:, 3] + 24.0 - 1e-9)
+    # packaging block volume equals the beer routed to it
+    for i in np.unique(ipk):
+        sel = ipk == i
+        assert ev.Vp[i] == pytest.approx(tr[sel, 8].sum(), rel=1e-12)
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+@pytest.mark.parametrize("scen", ["S1", "S4", "S6", "S7", "S11"])
+def test_unrepresented_cod_keeps_its_origin_and_is_untouched_by_scenarios(cfg, scen):
+    """R01: the unrepresented COD (M1) is attributed to its origin whichever event releases it, and no scenario changes it."""
+    th = params.nominal()
+    sp = dict(extra_cod_factor=1.2, extra_intermittent=0.5, atten_tau_h=0.0)
+    ev = simulate.build_events(cfg, th, np.random.SeedSequence([23]), "M1", sp, H)
+    assert ev.Mu.sum() == pytest.approx(ev.meta["extra_COD_kg"], rel=1e-12)
+    assert ev.Mu.sum() == pytest.approx(1.2 * ev.Mrep.sum(), rel=1e-12)
+    assert (ev.Mu[ev.typ == T["cip_ferm"]] > 0).all() or cfg == "B1"      # released with cleaning events ...
+    assert ev.Mrep.min() >= -1e-12                                        # ... but never subtracted from represented COD
+    ds = apply(ev, SC[scen], SC["options"])
+    assert ds.Mu.sum() == pytest.approx(ev.Mu.sum(), rel=1e-12)
+    assert (ds.M - ds.Mu).min() >= -1e-9
+
+
+def test_fermentation_cod_is_the_same_with_and_without_unrepresented_load():
+    """R01: adding unrepresented COD must not change the absolute COD attributed to fermentation events, only its share."""
+    th = params.nominal()
+    sp1 = dict(extra_cod_factor=1.0, extra_intermittent=0.6, atten_tau_h=0.0)
+    r0 = simulate.run("B2", th, np.random.SeedSequence([24]), scenarios=["S0"], structure="M0")["S0"]
+    r1 = simulate.run("B2", th, np.random.SeedSequence([24]), scenarios=["S0"], structure="M1", sp=sp1)["S0"]
+    assert r1["ferm_COD_share"] * r1["gen_COD_kg"] == pytest.approx(r0["ferm_COD_share"] * r0["gen_COD_kg"], rel=1e-9)
+    shares = [r1[f"COD_share_{a}"] for a in simulate.AREAS]
+    assert sum(shares) == pytest.approx(1.0, abs=1e-12)
+    # factor 1 doubles the COD generated over the horizon; the analysis window sees about half of it as unrepresented
+    assert r1["COD_share_unrepresented"] == pytest.approx(0.5, abs=0.05)
+    assert r1["ferm_COD_share"] < r0["ferm_COD_share"]
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+@pytest.mark.parametrize("c_ret", [100.0, 1e7])
+def test_cip_reuse_inventory_conserves_water_and_cod(cfg, c_ret):
+    """R03: water and COD removed from the discharge of a cleaning are either released with a later cleaning or still
+    in the rinse inventory at the end; a stock can never supply more than it holds, and no discharge can become negative,
+    also when the carried concentration is so high that the removal is capped by the COD actually discharged."""
+    th = params.nominal()
+    ev = generate(BR[cfg], th, np.random.SeedSequence([25]), PAR, H)
+    opt = dict(SC["options"], reuse_return_COD_mgL=c_ret)
+    d0 = apply(ev, SC["S0"], opt); d4 = apply(ev, SC["S4"], opt)
+    inv_v, inv_m = d4.cip_inventory
+    assert (d4.Vf_m3.sum() - d4.Vw_m3.sum()) == pytest.approx(inv_v, rel=1e-9, abs=1e-9)    # water: fresh - drained = stored
+    assert d4.M.sum() + inv_m == pytest.approx(d0.M.sum(), rel=1e-9)                         # COD: discharged + stored = baseline
+    assert d4.M.min() >= -1e-12 and d4.Vf_m3.min() >= -1e-12 and d4.Vw_m3.min() >= -1e-12
+    assert d4.Vf_m3.sum() < d0.Vf_m3.sum()                                                    # reuse saves fresh water
+    assert d4.recovered_ev_m3.sum() <= d0.Vw_m3[np.isin(ev.typ, [T["cip_ferm"], T["cip_bbt"]])].sum()   # never more than the CIP water
+
+
+def test_cip_reuse_draws_only_from_earlier_cleanings():
+    th = params.nominal()
+    ev = generate(BR["B1"], th, np.random.SeedSequence([26]), PAR, H)
+    d4 = apply(ev, SC["S4"], SC["options"]); d0 = apply(ev, SC["S0"], SC["options"])
+    for code in (T["cip_ferm"], T["cip_bbt"]):
+        idx = np.where(ev.typ == code)[0]; idx = idx[np.argsort(ev.t0[idx])]
+        assert d4.recovered_ev_m3[idx[0]] == 0.0                     # nothing stored before the first cleaning
+        stored = d0.Vw_m3[idx] * 0.4 * 0.8                           # final-rinse share 0.4, recovery efficiency 0.8
+        assert np.all(np.cumsum(d4.recovered_ev_m3[idx]) <= np.cumsum(stored) + 1e-12)   # cumulative use <= cumulative stock
+
+
+@pytest.mark.parametrize("profile", ["rect", "firstflush"])
+def test_window_weights_follow_the_scenario_and_the_profile(profile):
+    """R07: with durations that change with the scenario and a mass profile that is not uniform in time, the event-based
+    window sums must equal the integrated series, for volume and for mass separately."""
+    from sbrew.profiles import window_fraction
+    th = params.nominal()
+    ev = generate(BR["B2"], th, np.random.SeedSequence([27]), PAR, H)
+    opt = dict(SC["options"], duration_mode="proportional")
+    d = apply(ev, SC["S3"], opt)
+    assert (d.dur != ev.dur).any()
+    dt = 0.25; n = int(round(H / dt)); w0 = int(round(24.0 * PAR["simulation"]["warmup_d"] / dt))
+    Q, L = simulate.series(d, n, dt, profile)
+    lo = w0 * dt
+    wv = window_fraction(d.t0, d.dur, lo, H, "rect"); wm = window_fraction(d.t0, d.dur, lo, H, profile)
+    assert Q[w0:].sum() == pytest.approx((d.V * wv).sum(), rel=1e-9)
+    assert L[w0:].sum() == pytest.approx((d.M * wm).sum(), rel=1e-9)
+    # an event that straddles the start of the window: 25 % of its time but 40 % of its first-flush mass lie inside
+    t0, du = np.array([lo - 0.5]), np.array([2.0])
+    assert window_fraction(t0, du, lo, H, "rect")[0] == pytest.approx(0.75)
+    assert window_fraction(t0, du, lo, H, "firstflush")[0] == pytest.approx(0.4)
+    for prof in ("rect", "firstflush"):
+        b = simulate.bin_profile(t0, du, np.array([1.0]), n, dt, prof)
+        assert b[w0:].sum() == pytest.approx(window_fraction(t0, du, lo, H, prof)[0], rel=1e-9)
+
+
+def test_held_tank_concentration_uses_consistent_mass_and_volume():
+    """R04: a stream of constant concentration keeps that concentration at the outlet of the holding tank."""
+    rng = np.random.default_rng(5)
+    n, dt, per_day = 96 * 60, 0.25, 96
+    Q = rng.gamma(0.4, 3.0, n); L = 2.5 * Q               # 2500 mg/L at all times
+    c = simulate.held_daily_concentration(L, Q, dt, 96 * 10, per_day, 36.0)
+    np.testing.assert_allclose(c, 2500.0, rtol=1e-9)
+    c2 = simulate.held_daily_concentration(np.where(np.arange(n) % 50 == 0, 40.0, 0.5) * 1.0, Q, dt, 96 * 10, per_day, 36.0)
+    assert np.nanstd(c2) / np.nanmean(c2) > 0.0
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+def test_cellar_operations_start_in_window_and_overrun_is_reported(cfg):
+    """R05: operations start inside the staffed window (also under M3); those that end after the shift are counted."""
+    from sbrew.events import window_end
+    th = params.nominal(); th["dur_scale"] = 1.5
+    win = BR[cfg]["cellar_window"]
+    for res in (False, True):
+        ev = generate(BR[cfg], th, np.random.SeedSequence([28]), PAR, H, resources=res)
+        ops = np.isin(ev.typ, [T["yeast1"], T["yeast2"], T["transfer"], T["cip_ferm"], T["cip_bbt"]])
+        for t in ev.t0[ops]:
+            assert defer(t, win) == pytest.approx(t)
+        end = np.array([window_end(t, win) for t in ev.t0[ops]])
+        beyond = (ev.t0[ops] + ev.dur[ops] > end + 1e-9).mean()
+        assert ev.meta["ops_beyond_shift"] == pytest.approx(beyond)
+        if cfg == "B3":
+            assert beyond == 0.0                                   # continuous 24 h / 7 d cellar
+        else:
+            assert 0.0 < beyond < 0.5
+
+
+def test_resource_booking_has_no_overlaps_and_respects_windows():
+    from sbrew.events import Resource
+    win = {"days": [0, 1, 2, 3, 4], "start_h": 7.0, "end_h": 15.0}
+    r = Resource(1)
+    t = [r.book(8.0, 3.0, win) for _ in range(6)]
+    s = np.array(t); e = s + 3.0
+    assert np.all(s[1:] >= e[:-1] - 1e-12)                        # one unit: strictly sequential
+    assert all(defer(x, win) == pytest.approx(x) for x in t)      # every start inside a staffed window
+    r2 = Resource(2)
+    t2 = [r2.book(8.0, 3.0, win) for _ in range(2)]
+    assert t2 == [8.0, 8.0]                                       # two units can run in parallel
 
 
 def test_fixed_capacity_across_realizations():

@@ -1,7 +1,6 @@
 """Baseline flow peaking and departmental volumes for comparison with the BREF (Section 4.3.4, Table 4.2).
 Design: K = 100 x R = 10 (same draws as ref100), S0 only.
 Output: results/Benchmarking/flow_peaks.parquet"""
-import multiprocessing as mp
 import sys
 from pathlib import Path
 
@@ -40,7 +39,7 @@ if __name__ == "__main__":
     base = 20261215; K, R = 100, 10; rows = []
     for c in ["B1", "B2", "B3"]:
         th, _ = monte_carlo.outer_draws(c, K, base)
-        with mp.get_context("fork").Pool(2) as pool:
+        with monte_carlo.mp_context().Pool(monte_carlo.n_processes()) as pool:
             rows += pool.map(one, [(c, k, r, th[k], base) for k in range(K) for r in range(R)], chunksize=20)
     df = pd.DataFrame(rows)
     df.to_parquet(ROOT / "results" / "Benchmarking" / "flow_peaks.parquet", index=False)
