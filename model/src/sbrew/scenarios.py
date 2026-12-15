@@ -19,6 +19,7 @@ class Discharge:
     recovered_m3: float      # reused CIP water (horizon)
     segregated_kg: np.ndarray  # kg COD segregated at source per event
     Vw_m3: np.ndarray        # water component per event (m3)
+    beer_gain_hL: np.ndarray  # additional packaged beer per event from prevented losses (constant wort)
 
 
 def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
@@ -29,6 +30,7 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
     cip = np.isin(typ, CIP_TYPES)
     yeast = np.isin(typ, [T["yeast1"], T["yeast2"]])
     lossy = np.isin(typ, [T["transfer"], T["packaging"]])
+    gain = np.zeros_like(M)
 
     r = float(sc.get("water_red", 0.0))
     if r > 0:
@@ -40,12 +42,23 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
     rho = float(sc.get("cip_reuse", 0.0))
     recovered = 0.0
     if rho > 0:
+        # The final rinse (share rho of CIP water) is diverted to storage; a share eta is reused as the
+        # pre-rinse of the next CIP of the same kind (replacing fresh water), the rest is purged. The COD
+        # carried by the stored rinse (reuse_return_COD_mgL) leaves the plant with the next CIP instead of
+        # the current one (audit C18).
         eta = float(opt.get("reuse_recovery_eff", 0.8))
-        saved = Vw[cip] * rho * eta          # fresh water replaced by recovered final rinse
-        recovered = saved.sum()
-        Vw[cip] -= saved                     # steady-state: discharge reduced by the reused volume
-        # COD carried back by recovered water is discharged with the next pre-rinse (mass unchanged
-        # overall); it is represented as a transfer of mass between consecutive CIPs -> no net term.
+        c_ret = float(opt.get("reuse_return_COD_mgL", 100.0)) / 1e6 * 100.0   # kg COD per hL
+        for code in CIP_TYPES:
+            idx = np.where(typ == code)[0]
+            idx = idx[np.argsort(ev.t0[idx])]
+            if len(idx) == 0:
+                continue
+            saved = Vw[idx] * rho * eta
+            recovered += saved.sum()
+            Vw[idx] -= saved
+            m_shift = saved * c_ret
+            M[idx] -= np.minimum(m_shift, M[idx])
+            M[idx[1:]] += m_shift[:-1]          # carried into the next CIP of the same kind
     seg = np.zeros_like(M)
     s = float(sc.get("yeast_seg", 0.0))
     if s > 0:
@@ -54,6 +67,10 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
         Vp[yeast] -= ev.slurry_drained_hL[yeast] * s
     b = float(sc.get("beer_loss_red", 0.0))
     if b > 0:
+        # constant wort: beer no longer lost is packaged (transfer losses still pass the filler)
+        pl = float(ev.meta.get("pack_loss", 0.0))
+        saved_v = Vp[lossy] * b
+        gain[lossy] = np.where(typ[lossy] == T["transfer"], saved_v * (1.0 - pl), saved_v)
         M[lossy] *= (1.0 - b)
         Vp[lossy] *= (1.0 - b)
     if opt.get("duration_mode", "fixed") == "proportional":
@@ -63,7 +80,7 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
         dur[changed] = np.maximum(dur[changed] * ratio[changed], 1.0 / 60.0)
     hl2m3 = 0.1
     return Discharge(ev.t0, dur, (Vw + Vp) * hl2m3, M, typ, float(Vw.sum() * hl2m3), float(recovered * hl2m3),
-                     seg, Vw * hl2m3)
+                     seg, Vw * hl2m3, gain)
 
 
 def hs_mask(typ: np.ndarray) -> np.ndarray:

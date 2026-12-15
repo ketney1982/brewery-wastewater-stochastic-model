@@ -1,6 +1,6 @@
 """Main hierarchical Monte Carlo experiment (S0-S11, B1-B3).
 
-Usage: python model/run_simulation.py [--K 500] [--R 20] [--configs B1 B2 B3] [--tag main]
+Usage: python model/run_simulation.py [--K 1000] [--R 20] [--configs B1 B2 B3] [--tag main] [--structure M0]
 Writes results/Raw_Simulation/mc_<tag>_<config>.parquet (one row per trajectory x scenario)
 and results/Raw_Simulation/mc_<tag>_metadata.json.
 """
@@ -22,7 +22,7 @@ from sbrew import monte_carlo  # noqa: E402
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--K", type=int, default=500)
+    ap.add_argument("--K", type=int, default=1000)
     ap.add_argument("--R", type=int, default=20)
     ap.add_argument("--configs", nargs="+", default=["B1", "B2", "B3"])
     ap.add_argument("--tag", default="main")
@@ -36,6 +36,7 @@ if __name__ == "__main__":
     ap.add_argument("--dependence", default="independent")
     ap.add_argument("--eq_residence", type=float, default=None)
     ap.add_argument("--scenarios", nargs="+", default=None)
+    ap.add_argument("--structure", default="M0")
     a = ap.parse_args()
     out = ROOT / "results" / "Raw_Simulation"
     out.mkdir(parents=True, exist_ok=True)
@@ -47,10 +48,11 @@ if __name__ == "__main__":
                 platform=platform.platform(), started=time.strftime("%Y-%m-%d %H:%M:%S"), timings={})
     for c in a.configs:
         t = time.time()
-        df = monte_carlo.run_design(c, a.K, a.R, base=a.base, scenarios=a.scenarios, prior=a.prior,
-                                    dependence=a.dependence, processes=a.processes, dt_min=a.dt,
-                                    opt_over=opt or None, mass_profile=a.mass_profile)
+        df, surf = monte_carlo.run_design(c, a.K, a.R, base=a.base, scenarios=a.scenarios, prior=a.prior,
+                                          dependence=a.dependence, processes=a.processes, dt_min=a.dt,
+                                          opt_over=opt or None, mass_profile=a.mass_profile, structure=a.structure)
         df.to_parquet(out / f"mc_{a.tag}_{c}.parquet", index=False)
+        surf.to_parquet(out / f"surface_{a.tag}_{c}.parquet", index=False)
         meta["timings"][c] = round(time.time() - t, 1)
         print(c, df.shape, meta["timings"][c], "s", flush=True)
     meta["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")

@@ -2,7 +2,7 @@
 # Every value here is an engineering design assumption (evidence class D) chosen to give
 # physically feasible schedules at the indicative annual outputs of the research architecture
 # (10 000 / 100 000 / 1 000 000 hL/year). Feasibility (tank occupancy, realised output) is
-# checked by tests/test_events.py and reported in 05_Results.
+# checked by tests/ and reported in results/
 # Times: hours. Weekdays: 0 = Monday ... 6 = Sunday.
 
 B1:

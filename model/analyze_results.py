@@ -19,12 +19,16 @@ RAW = ROOT / "results" / "Raw_Simulation"
 OUT = ROOT / "results" / "Statistical"
 OUT.mkdir(parents=True, exist_ok=True)
 
-IND = ["SFWC", "SWWG", "FWCOD", "SCL", "TCL", "PCC", "P99C", "POLR", "TPAF15", "TPAF60", "TPAF_day", "FPDI",
-       "ferm_COD_share", "ferm_V_share", "ROL", "WPDI", "R_water", "R_COD", "TCEP_int_k2.0", "TCEP_day_k2.0",
-       "TCEP_traj_k2.0", "exc_hours_k2.0", "EOL_k2.0", "TRMI_k2.0", "P_B_given_A_k2.0", "daymean_exc_k2.0",
-       "HCEP_day_k2.0", "stored_M_kg", "eq_overflow_kg", "mean_L_kgh", "mean_Q_m3h"]
-DIFF = ["SFWC", "SWWG", "FWCOD", "SCL", "PCC", "POLR", "TPAF15", "TPAF_day", "TCEP_day_k2.0", "EOL_k2.0",
-        "TRMI_k2.0", "exc_hours_k2.0", "HCEP_day_k2.0"]
+FAM = ["", "B_", "C_"]       # threshold families A (per trajectory), B (per epistemic draw), C (fixed nominal)
+IND = (["SFWC", "SWWG", "FWCOD", "SCL", "TCL", "PCC", "P99C", "POLR", "TPAF15", "TPAF60", "TPAF_day", "FPDI",
+        "ferm_COD_share", "ferm_V_share", "ROL", "WPDI", "R_water", "R_COD", "beer_hL", "postponed_brews",
+        "occupancy_violations", "HCEP_day_k2.0", "stored_M_kg", "eq_overflow_kg", "mean_L_kgh", "mean_Q_m3h",
+        "Qmaxh_over_mean", "CV_daily_held36h", "CV_comp24h", "mean_comp24h"]
+       + [f"{f}{m}_k2.0" for f in FAM for m in ["TCEP_int", "TCEP_day", "TCEP_traj", "exc_hours", "EOL", "TRMI",
+                                              "P_B_given_A", "daymean_exc"]])
+DIFF = (["SFWC", "SWWG", "FWCOD", "SCL", "PCC", "POLR", "TPAF15", "TPAF60", "TPAF_day", "beer_hL", "HCEP_day_k2.0"]
+        + [f"{f}{m}_k2.0" for f in FAM for m in ["TCEP_day", "EOL", "TRMI", "exc_hours"]])
+TOL = 0.01   # practical-relevance tolerance (1 % relative change) for decision robustness, fixed before analysis
 KAPPAS = [1.25, 1.5, 2.0, 2.5, 3.0]
 
 
@@ -56,8 +60,8 @@ def main():
             x = g[col].to_numpy(dtype=float)
             r = dict(config=c, scenario=s, indicator=col, n=int(np.isfinite(x).sum()), median=nanmed(x),
                      P2_5=float(np.nanpercentile(x, 2.5)), P97_5=float(np.nanpercentile(x, 97.5)), mean=nanmean(x))
-            if col in ["SCL", "SFWC", "FWCOD", "TPAF15", "TCEP_day_k2.0", "TRMI_k2.0"]:
-                st = nanmean if col.startswith(("TCEP", "TRMI")) else nanmed
+            if col in ["SCL", "SFWC", "FWCOD", "TPAF15", "TCEP_day_k2.0", "TRMI_k2.0", "C_TCEP_day_k2.0"] and s in ("S0", "S9", "S11"):
+                st = nanmean if col.startswith(("TCEP", "TRMI", "C_TCEP", "B_TCEP")) else nanmed
                 r["mc_se"], r["mc_lo"], r["mc_hi"] = boot_se(g, col, st)
             rows.append(r)
     summ = pd.DataFrame(rows); summ.to_csv(OUT / "summary_by_scenario.csv", index=False)
@@ -83,44 +87,96 @@ def main():
                                  rel_P97_5=float(np.percentile(xr, 97.5)) if len(xr) else np.nan))
     pd.DataFrame(prow).to_csv(OUT / "paired_differences.csv", index=False)
 
-    # variance decomposition (S0) and of paired differences of interest
+    # variance decomposition (S0) and of paired differences of interest; the between-draw variance of the
+    # inner means contains residual aleatory noise var_within/R, which is removed (audit C15). A cluster
+    # bootstrap over draws gives the uncertainty of the epistemic share.
+    def decomp(d, col, R):
+        gk = d.groupby("k")[col]
+        m, v = gk.mean().to_numpy(), gk.var(ddof=1).to_numpy()
+        ve_raw = np.var(m, ddof=1); va = np.mean(v)
+        ve = max(0.0, ve_raw - va / R)
+        rng = np.random.default_rng(11); bs = []
+        for _ in range(200):
+            i = rng.integers(0, len(m), len(m))
+            e = max(0.0, np.var(m[i], ddof=1) - np.mean(v[i]) / R); a_ = np.mean(v[i])
+            bs.append(e / (e + a_))
+        return dict(var_total=d[col].var(ddof=1), var_epistemic_raw=ve_raw, var_epistemic=ve, var_aleatory=va,
+                    share_epistemic=ve / (ve + va), share_epistemic_raw=ve_raw / (ve_raw + va), share_aleatory=va / (ve + va),
+                    share_epistemic_P2_5=float(np.percentile(bs, 2.5)), share_epistemic_P97_5=float(np.percentile(bs, 97.5)))
     vrow = []
+    Rn = int(df.groupby(["config", "scenario", "k"]).size().max())
     for c in ["B1", "B2", "B3"]:
         g0 = df[(df.config == c) & (df.scenario == "S0")]
-        for col in ["SFWC", "SCL", "FWCOD", "TPAF15", "POLR", "TCEP_day_k2.0", "TRMI_k2.0", "FPDI"]:
-            gk = g0.groupby("k")[col]
-            ve, va, vt = gk.mean().var(ddof=1), gk.var(ddof=1).mean(), g0[col].var(ddof=1)
-            vrow.append(dict(config=c, quantity=f"S0 {col}", var_total=vt, var_epistemic=ve, var_aleatory=va,
-                             share_epistemic=ve / (ve + va), share_aleatory=va / (ve + va)))
-        for s, col in [("S2", "FWCOD"), ("S6", "SCL"), ("S9", "TPAF15"), ("S9", "TCEP_day_k2.0"), ("S8", "TPAF15")]:
+        for col in ["SFWC", "SCL", "FWCOD", "TPAF15", "POLR", "TCEP_day_k2.0", "C_TCEP_day_k2.0", "TRMI_k2.0", "FPDI"]:
+            vrow.append(dict(config=c, quantity=f"S0 {col}", **decomp(g0, col, Rn)))
+        for s, col in [("S2", "FWCOD"), ("S6", "SCL"), ("S7", "SCL"), ("S9", "TPAF15"), ("S9", "TCEP_day_k2.0"), ("S8", "TPAF15")]:
             a = df[(df.config == c) & (df.scenario == s)].set_index(["k", "r"])[col]
             b = g0.set_index(["k", "r"])[col]
-            d = (a - b).reset_index(); gk = d.groupby("k")[col]
-            ve, va = gk.mean().var(ddof=1), gk.var(ddof=1).mean()
-            vrow.append(dict(config=c, quantity=f"{s}-S0 {col}", var_total=d[col].var(ddof=1), var_epistemic=ve,
-                             var_aleatory=va, share_epistemic=ve / (ve + va), share_aleatory=va / (ve + va)))
+            d = (a - b).reset_index()
+            vrow.append(dict(config=c, quantity=f"{s}-S0 {col}", **decomp(d, col, Rn)))
     pd.DataFrame(vrow).to_csv(OUT / "variance_decomposition.csv", index=False)
 
-    # exceedance curves across capacity multiples kappa
+    # exceedance curves across capacity multiples kappa (family A all kappas; families B and C at kappa_bc)
     erow = []
     for (c, s), g in df.groupby(["config", "scenario"]):
-        for k in KAPPAS:
-            r = dict(config=c, scenario=s, kappa=k)
-            for m in ["TCEP_int", "TCEP_day", "TCEP_traj", "TRMI", "daymean_exc", "exc_hours", "EOL", "HCEP_day"]:
-                col = f"{m}_k{k}"
-                r[m] = nanmean(g[col])
-                if m in ["TCEP_day", "TRMI"]:
-                    r[m + "_se"] = boot_se(g, col, nanmean, B=100)[0]
-            r["P_B_given_A"] = nanmean(g[f"P_B_given_A_k{k}"])
-            erow.append(r)
+        for fam in FAM:
+            for k in KAPPAS:
+                if f"{fam}TCEP_day_k{k}" not in g.columns:
+                    continue
+                r = dict(config=c, scenario=s, family={"": "A", "B_": "B", "C_": "C"}[fam], kappa=k)
+                for m in ["TCEP_int", "TCEP_day", "TCEP_traj", "TRMI", "daymean_exc", "exc_hours", "EOL"]:
+                    r[m] = nanmean(g[f"{fam}{m}_k{k}"])
+                r["P_B_given_A"] = nanmean(g[f"{fam}P_B_given_A_k{k}"])
+                if s == "S0" and k == 2.0:
+                    r["TCEP_day_se"] = boot_se(g, f"{fam}TCEP_day_k{k}", nanmean, B=100)[0]
+                erow.append(r)
     pd.DataFrame(erow).to_csv(OUT / "exceedance_curves.csv", index=False)
+
+    # decision robustness (audit J.4): probability that a scenario improves water use, organic load and the
+    # excess load above the fixed capacity simultaneously (tolerance TOL), and pairwise probability that one
+    # scenario is no worse than another on every indicator and better on at least one (no weights).
+    base = df[df.scenario == "S0"].set_index(["config", "k", "r"])
+    crit = ["SFWC", "SCL", "C_EOL_k2.0", "C_TCEP_day_k2.0"]
+    drow, dom = [], []
+    for c in ["B1", "B2", "B3"]:
+        rel = {}
+        for s in sorted(df.scenario.unique(), key=lambda z: int(z[1:])):
+            cur = df[(df.scenario == s)].set_index(["config", "k", "r"]).loc[c]
+            b0 = base.loc[c]
+            rel[s] = pd.DataFrame({m: (cur[m] - b0[m]) / b0[m].where(b0[m].abs() > 1e-12) if m != "C_TCEP_day_k2.0" else (cur[m] - b0[m])
+                                   for m in crit})
+            if s == "S0":
+                continue
+            x = rel[s]
+            allimp = (x["SFWC"] < -TOL) & (x["SCL"] < -TOL) & (x["C_EOL_k2.0"].fillna(0) < -TOL)
+            drow.append(dict(config=c, scenario=s, P_all_three=float(allimp.mean()),
+                             P_water=float((x["SFWC"] < -TOL).mean()), P_load=float((x["SCL"] < -TOL).mean()),
+                             P_excess=float((x["C_EOL_k2.0"].fillna(0) < -TOL).mean()),
+                             P_no_worse_any=float(((x[["SFWC", "SCL", "C_EOL_k2.0"]].fillna(0) <= TOL).all(axis=1)).mean())))
+        names = [s for s in rel if s != "S0"]
+        for a in names:
+            for b in names:
+                if a == b:
+                    continue
+                xa, xb = rel[a], rel[b]
+                diff = (xa[crit].fillna(0) - xb[crit].fillna(0))
+                no_worse = (diff <= TOL).all(axis=1); better = (diff < -TOL).any(axis=1)
+                dom.append(dict(config=c, A=a, B=b, P_A_dominates_B=float((no_worse & better).mean())))
+    pd.DataFrame(drow).to_csv(OUT / "decision_robustness.csv", index=False)
+    pd.DataFrame(dom).to_csv(OUT / "dominance.csv", index=False)
+
+    # masking surface TRMI(kappa, monitoring interval) (audit J.3); means over epistemic draws
+    srf = pd.concat([pd.read_parquet(RAW / f"surface_main_{c}.parquet") for c in ["B1", "B2", "B3"]], ignore_index=True)
+    srf.groupby(["config", "scenario", "family", "kappa", "monitor_h"])["TRMI"].agg(
+        mean="mean", P2_5=lambda v: np.percentile(v, 2.5), P97_5=lambda v: np.percentile(v, 97.5)).reset_index().to_csv(
+        OUT / "masking_surface.csv", index=False)
 
     # convergence over the number of outer draws (all inner realisations of the first K' draws)
     crow = []
     for c in ["B1", "B2", "B3"]:
         g0 = df[(df.config == c) & (df.scenario == "S0")]
         g9 = df[(df.config == c) & (df.scenario == "S9")]
-        for Kp in [25, 50, 100, 200, 300, 400, 500]:
+        for Kp in [25, 50, 100, 200, 400, 600, 800, 1000]:
             a = g0[g0.k < Kp]; b = g9[g9.k < Kp]
             dd = b.set_index(["k", "r"])["TPAF15"] - a.set_index(["k", "r"])["TPAF15"]
             ddf = dd.rename("dTPAF").reset_index()
@@ -132,8 +188,8 @@ def main():
             crow.append(r)
     conv = pd.DataFrame(crow); conv.to_csv(OUT / "convergence.csv", index=False)
 
-    # pre-specified precision check (D41) at K = 500
-    last = conv[conv.K == 500]
+    # pre-specified precision check (D41) at the full design
+    last = conv[conv.K == conv.K.max()]
     prec = []
     for _, r in last.iterrows():
         for col in ["SCL", "SFWC", "FWCOD"]:
@@ -147,7 +203,7 @@ def main():
     pd.DataFrame(prec).to_csv(OUT / "precision_check.csv", index=False)
 
     # scenario ranking dependence on the indicator (H6)
-    rk_ind = ["SFWC", "SWWG", "SCL", "FWCOD", "PCC", "TPAF15", "POLR", "TCEP_day_k2.0", "EOL_k2.0", "TRMI_k2.0"]
+    rk_ind = ["SFWC", "SWWG", "SCL", "FWCOD", "PCC", "TPAF15", "POLR", "C_TCEP_day_k2.0", "C_EOL_k2.0", "TRMI_k2.0"]
     rrow = []
     for c in ["B1", "B2", "B3"]:
         med = summ[(summ.config == c) & summ.indicator.isin(rk_ind)].pivot(index="scenario", columns="indicator", values="median")

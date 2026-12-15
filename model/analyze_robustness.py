@@ -12,10 +12,13 @@ TAGS = {"ref100": "Reference (15 min, base mechanism)", "dt5": "Time step 5 min"
         "dt60": "Time step 60 min", "durprop": "Durations proportional to volume", "beta05": "CIP COD co-reduction 50 %",
         "firstflush": "First-flush mass profile", "triangular": "Triangular priors", "comonotonic": "Comonotonic losses",
         "eq025": "Equalisation 0.25 d", "eq100": "Equalisation 1.0 d"}
-EFFECTS = [("S2", "FWCOD", "rel"), ("S2", "TPAF15", "rel"), ("S2", "POLR", "rel"), ("S2", "SCL", "rel"), ("S6", "SCL", "rel"),
-           ("S9", "TPAF15", "rel"), ("S9", "EOL_k2.0", "rel"), ("S9", "TCEP_day_k2.0", "diff"), ("S0", "TPAF15", "level"),
-           ("S0", "TCEP_day_k2.0", "level"), ("S0", "TRMI_k2.0", "level"), ("S0", "FWCOD", "level"), ("S0", "SCL", "level"),
+EFFECTS = [("S2", "FWCOD", "rel"), ("S2", "TPAF60", "rel"), ("S2", "POLR", "rel"), ("S2", "SCL", "rel"), ("S6", "SCL", "rel"),
+           ("S7", "SCL", "rel"), ("S9", "TPAF60", "rel"), ("S9", "EOL_k2.0", "rel"), ("S9", "TCEP_day_k2.0", "diff"),
+           ("S9", "C_TCEP_day_k2.0", "diff"), ("S0", "TPAF60", "level"), ("S0", "TCEP_day_k2.0", "level"),
+           ("S0", "C_TCEP_day_k2.0", "level"), ("S0", "TRMI_k2.0", "level"), ("S0", "FWCOD", "level"), ("S0", "SCL", "level"),
+           ("S0", "TPAF_native", "level"), ("S0", "TPAF_day", "level"),
            ("S11", "EOL_k2.0", "rel")]
+# TPAF60 (peaking factor of hourly loads) is used because it is defined for every time step tested (audit C16)
 
 
 def eff(df, sc, ind, kind):

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from . import params, simulate
+from . import indicators as ind, params, simulate
 
 CFG_ID = {"B1": 1, "B2": 2, "B3": 3}
 
@@ -41,32 +41,76 @@ def outer_draws(config: str, K: int, base: int, prior: str = "uniform", dependen
     return params.from_unit(u, par), u
 
 
+def structural_draws(config: str, K: int, base: int) -> list[dict]:
+    """Latin hypercube of the structural parameters (used only by M1-M4)."""
+    sp = params.load_yaml("parameters.yaml")["structural"]
+    keys = ["extra_cod_factor", "extra_intermittent", "atten_tau_h"]
+    rng = np.random.default_rng(np.random.SeedSequence([base, CFG_ID[config], 0, 777]))
+    out = [dict() for _ in range(K)]
+    for key in keys:
+        u = (rng.permutation(K) + rng.random(K)) / K
+        lo, hi = float(sp[key]["low"]), float(sp[key]["high"])
+        for k in range(K):
+            out[k][key] = lo + u[k] * (hi - lo)
+    return out
+
+
 def _task(a):
-    config, k, r, th, base, scen, kw = a
-    seed = np.random.SeedSequence([base, CFG_ID[config], k + 1, r])
-    out = simulate.run(config, th, seed, scenarios=scen, **kw)
-    rows = []
-    for s, res in out.items():
-        if s.startswith("_"):
-            continue
-        row = {kk: v for kk, v in res.items() if not kk.startswith("_")}
-        row.update(config=config, k=k, r=r, scenario=s)
-        rows.append(row)
-    return rows
+    """All R inner realisations of one epistemic draw k (needed for the family-B threshold)."""
+    config, k, R, th, base, scen, kw, sp = a
+    structure = kw.get("structure", "M0")
+    st = simulate.STRUCTURES[structure]
+    sp_use = dict(extra_cod_factor=sp["extra_cod_factor"] if st.get("extra") else 0.0,
+                  extra_intermittent=sp["extra_intermittent"],
+                  atten_tau_h=sp["atten_tau_h"] if st.get("atten") else 0.0)
+    kbc = (kw.get("opt_over") or {}).get("kappa_bc") or simulate._SC["options"].get("kappa_bc", [2.0])
+    runs = []
+    for r in range(R):
+        seed = np.random.SeedSequence([base, CFG_ID[config], k + 1, r])
+        runs.append(simulate.run(config, th, seed, scenarios=scen, sp=sp_use, return_L=True, **kw))
+    rateB = float(np.mean([o["S0"]["mean_L_kgh"] for o in runs]))
+    dt = (kw.get("dt_min") or simulate._PAR["simulation"]["dt_min"]) / 60.0
+    per_day = int(round(24.0 / dt))
+    rows, surf = [], {}
+    for r, out in enumerate(runs):
+        for s, res in out.items():
+            if s.startswith("_"):
+                continue
+            Lw = res.pop("_Lw")
+            for kap in kbc:
+                for kk, v in ind.exceedance(Lw, dt, kap * rateB, per_day).items():
+                    res[f"B_{kk}_k{kap}"] = v
+            for fam in ("A", "C"):
+                sf = res.pop(f"_surf{fam}", None)
+                if sf:
+                    for (kap, h), v in sf.items():
+                        surf.setdefault((s, fam, kap, h), []).append(v)
+            row = {kk: v for kk, v in res.items() if not kk.startswith("_")}
+            row.update(config=config, k=k, r=r, scenario=s, structure=structure, rateB_kgh=rateB)
+            rows.append(row)
+    srows = [dict(config=config, k=k, scenario=s, family=f, kappa=kap, monitor_h=h, TRMI=float(np.mean(v)),
+                  structure=structure) for (s, f, kap, h), v in surf.items()]
+    return rows, srows
 
 
 def run_design(config: str, K: int, R: int, base: int = 20261215, scenarios: Iterable[str] | None = None,
-               prior: str = "uniform", dependence: str = "independent", processes: int = 2, **kw) -> pd.DataFrame:
+               prior: str = "uniform", dependence: str = "independent", processes: int = 2, **kw):
     thetas, _ = outer_draws(config, K, base, prior, dependence)
-    tasks = [(config, k, r, thetas[k], base, scenarios, kw) for k in range(K) for r in range(R)]
+    sps = structural_draws(config, K, base)
+    simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0)   # computed once before forking
+    tasks = [(config, k, R, thetas[k], base, scenarios, kw, sps[k]) for k in range(K)]
     if processes > 1:
         with mp.get_context("fork").Pool(processes) as pool:
-            res = pool.map(_task, tasks, chunksize=max(1, len(tasks) // (processes * 20)))
+            res = pool.map(_task, tasks, chunksize=max(1, len(tasks) // (processes * 25)))
     else:
         res = [_task(t) for t in tasks]
-    df = pd.DataFrame([row for rows in res for row in rows])
+    df = pd.DataFrame([row for rows, _ in res for row in rows])
+    surf = pd.DataFrame([row for _, srows in res for row in srows])
     th = pd.DataFrame(thetas); th["k"] = np.arange(K)
-    return df.merge(th.add_prefix("theta_").rename(columns={"theta_k": "k"}), on="k")
+    spd = pd.DataFrame(sps); spd["k"] = np.arange(K)
+    df = df.merge(th.add_prefix("theta_").rename(columns={"theta_k": "k"}), on="k")
+    df = df.merge(spd.add_prefix("struct_").rename(columns={"struct_k": "k"}), on="k")
+    return df, surf
 
 
 def cluster_bootstrap(df: pd.DataFrame, col: str, stat=np.median, B: int = 500, seed: int = 1) -> tuple:

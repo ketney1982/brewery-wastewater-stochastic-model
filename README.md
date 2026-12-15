@@ -1,25 +1,20 @@
 # Stochastic model of fermentation-driven brewery wastewater
 
-Code and data for the manuscript *"Beyond Water Efficiency: Stochastic Modeling of Fermentation-Driven Wastewater Pollution and Environmental Sustainability in the Brewing Industry"* (O. Ketney, M.-L. Păcală, M. Begea; submitted to *Sustainability*).
-
-Repository: https://github.com/ketney1982/brewery-wastewater-stochastic-model
-
-The model is a discrete-event simulation of three virtual breweries (B1 small, B2 medium, B3 large). It generates wastewater discharge events at 15-min resolution, computes flows, COD loads and concentrations, and evaluates 12 management scenarios (S0–S11) with a hierarchical Monte Carlo design: 500 Latin hypercube draws of 21 epistemic parameters × 20 aleatory realisations per configuration, using common random numbers. All results are model output conditional on secondary data and stated assumptions. They are not industrial measurements.
+The model is a discrete-event simulation of three virtual breweries (B1 small, B2 medium, B3 large). It generates wastewater discharge events from a fermenter-level production calendar, integrates flows and COD loads exactly at 15-min resolution, and evaluates 12 management scenarios (S0–S11). The main experiment is a hierarchical Monte Carlo design with 1000 Latin hypercube draws of 22 epistemic parameters × 20 operational realisations per configuration, using common random numbers. Four alternative model structures (M1 unrepresented organic load, M2 collection-system attenuation, M3 cellar-crew and CIP-station constraints, M4 all three) are compared with the reference structure M0 in paired designs. All results are model output conditional on secondary data and stated assumptions. They are not industrial measurements.
 
 ## Contents
 
 | Folder | Content |
 |---|---|
-| `model/src/sbrew/` | Model package: parameters, event generator, discharge profiles, mixed tank, scenarios, indicators, simulation and Monte Carlo driver |
-| `model/config/` | `breweries.yaml` (B1–B3), `parameters.yaml` (priors, aleatory and simulation settings), `scenarios.yaml` (S0–S11) |
-| `model/tests/` | 22 verification tests (pytest) |
-| `model/*.py`, `model/run_robustness.sh` | Simulation, sensitivity (Morris), peak attribution, benchmarking, robustness and statistical analysis scripts |
+| `model/src/sbrew/` | Model package: parameters, event generator (fermenter queue, packaging synchronisation, resource booking), discharge profiles, mixed tank and linear reservoir, scenarios, indicators, simulation and Monte Carlo driver |
+| `model/config/` | `breweries.yaml` (B1–B3), `parameters.yaml` (epistemic priors, operational settings, structural ranges), `scenarios.yaml` (S0–S11, threshold families) |
+| `model/tests/` | 40 verification tests (pytest) |
+| `model/*.py`, `model/*.sh` | Simulation, structural family, robustness cases, peak attribution, Morris screening, benchmarking and statistical analysis |
 | `data/` | Secondary data extracted from publications (`extracted_data.csv`), excluded candidate sources, data dictionary and licence register |
-| `results/Raw_Simulation/` | Trajectory-level results, one row per trajectory and scenario (`mc_main_<config>_<scenario>.csv.gz`; robustness cases `mc_<case>_<config>.csv.gz`), with the run settings in `runs_metadata.csv` |
-| `results/Statistical/` | Summary statistics, paired differences, exceedance curves, variance decomposition, convergence, precision check, scenario rankings, peak attribution, robustness |
+| `results/Raw_Simulation/` | Trajectory-level results, one row per trajectory and scenario: main run `mc_main_<config>_<scenario>.csv.gz`; structural family `mc_struct_<M>_<config>.csv.gz`; robustness cases `mc_<case>_<config>.csv.gz`; masking surfaces `surface_<tag>_<config>.csv.gz`; run settings in `runs_metadata.csv` |
+| `results/Statistical/` | Summary statistics, paired differences, exceedance curves by threshold family, masking surface, decision robustness and dominance, variance decomposition, convergence, precision check, scenario rankings, peak attribution, robustness and structural comparisons |
 | `results/Sensitivity/` | Morris screening results (summary and raw evaluations) |
-| `results/Benchmarking/` | Main and supplementary benchmark comparisons; peak-flow and departmental-volume run |
-| `results/Aggregated/` | Events, fermenter cycles and 15-min series of the representative trajectories |
+| `results/Benchmarking/` | Benchmark comparisons (main, supplementary and normative sets) for M0 and M1–M4 |
 
 The `.csv.gz` files are gzip-compressed CSV files. pandas reads them directly with `pd.read_csv(path)`.
 
@@ -31,10 +26,10 @@ Python 3.13; package versions are pinned in `requirements.txt`.
 pip install -r requirements.txt
 pytest -q model/tests            # verification tests
 python model/run_all.py --quick  # smoke run (K = 20, R = 5)
-python model/run_all.py          # full study (about 1 h on 2 CPU cores)
+python model/run_all.py          # full study (about 1.5 h on 2 CPU cores)
 ```
 
-The scripts write their trajectory-level output as Parquet files in `results/`. The CSV files in this repository were converted from those Parquet files without changing any value. The seeds are fixed (`SeedSequence([20261215, configuration, k + 1, r])`), so a rerun reproduces the published numbers.
+The scripts write their trajectory-level output as Parquet files in `results/`. The CSV files in this repository were converted from those Parquet files without changing any value. Seeds are fixed (`SeedSequence([20261215, configuration, k + 1, r])` for realisations; structural draws `SeedSequence([20261215, configuration, 0, 777])`), so a rerun reproduces the published numbers.
 
 ## Data sources and licences
 
@@ -45,3 +40,7 @@ Code: MIT licence (`LICENSE`). Data in `data/` and `results/`: CC BY 4.0 (`LICEN
 ## Citation
 
 See `CITATION.cff`. Please cite the article once it is published.
+
+##Acknowledgements
+
+This research was supported by the Google Cloud Research Credits program. All computations and data processing for this project were performed using infrastructure provided by Google Cloud.

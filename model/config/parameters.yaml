@@ -25,6 +25,16 @@ epistemic:
   util_COD_mgL:   {dist: uniform, low: 30.0, high: 150.0, nominal: 80.0, unit: "mg/L",      class: D, src: [], note: "RO reject, blowdown, sanitary"}
   evap_frac:      {dist: uniform, low: 0.04, high: 0.10, nominal: 0.07, unit: "hL/hL wort", class: D, src: [PETE2022], note: "wort boiling evaporation"}
   grain_water:    {dist: uniform, low: 0.15, high: 0.25, nominal: 0.20, unit: "hL/hL wort", class: B, src: [PETE2022], note: "water leaving with spent grain (0.235 bbl/bbl in PETE2022)"}
+  dur_scale:      {dist: uniform, low: 0.50, high: 1.50, nominal: 1.00, unit: "-",          class: D, src: [], note: "multiplier of all discrete-event durations (operational uncertainty, audit C19)"}
+
+# Structural alternatives (model family M1-M4). Sampled with their own Latin hypercube, only when the
+# corresponding structure is active; they never enter the reference model M0.
+structural:
+  extra_cod_factor:   {low: 0.5, high: 2.0, note: "unrepresented COD as a multiple of the represented generated COD (M1); range spans the benchmark gap in mean COD (observed/model median 1.5-3.2), declared as a discrepancy scenario, not a calibration"}
+  extra_intermittent: {low: 0.3, high: 0.7, note: "share of the unrepresented COD released with cleaning events; the rest is a continuous load during production hours (M1)"}
+  atten_tau_h:        {low: 0.5, high: 4.0, note: "time constant of a linear-reservoir collection system (sewer, sump, pumping well) (M2); assumption D"}
+  cellar_crews: 1     # M3: number of cellar operations (yeast cropping, transfer) that can run at the same time
+  cip_sets: 1         # M3: number of CIP stations (fermenter and bright-beer-tank CIP)
 
 # Aleatory (inner-loop) variability: coefficients of variation of multiplicative lognormal
 # shocks (mean 1) and timing distributions. Class D unless noted.

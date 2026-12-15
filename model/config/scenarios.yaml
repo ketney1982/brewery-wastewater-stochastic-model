@@ -32,5 +32,7 @@ options:
   eq_residence_d: 0.5           # S9: equalisation volume = 0.5 x mean daily flow (D)
   duration_mode: fixed          # fixed: event duration unchanged when volume is reduced; proportional: duration scales with volume
   cod_coreduction: 0.0          # beta: fraction of the water reduction also removing COD mass in eligible CIP events
-  kappa: [1.25, 1.5, 2.0, 2.5, 3.0]   # organic capacity thresholds as multiples of the S0 mean load (same draw)
+  kappa: [1.25, 1.5, 2.0, 2.5, 3.0]   # family A: multiples of the S0 mean load of the same trajectory
   kappa_primary: 2.0
+  kappa_bc: [1.5, 2.0, 3.0]     # thresholds evaluated also with families B (per epistemic draw) and C (fixed, nominal)
+  holding_basis: nominal        # S8/S9 tanks sized from nominal production before simulation (audit C04)

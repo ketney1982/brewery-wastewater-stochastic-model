@@ -37,3 +37,15 @@ def mixed_tank(v_in: np.ndarray, m_in: np.ndarray, q_set: float, v_max: float, d
     if record_at is None:
         return v_out, m_out, v_ovf, m_ovf, V, M
     return v_out, m_out, v_ovf, m_ovf, V, M, state_at
+
+
+def linear_reservoir(x: np.ndarray, tau_h: float, dt: float) -> np.ndarray:
+    """Collection-system attenuation (structure M2): a single linear reservoir with time constant
+    tau_h applied to an interval series (volume or mass per interval). out_k = a * U_k with
+    U_k = (1 - a) U_{k-1} + x_k and a = 1 - exp(-dt / tau_h). Mass is conserved except for the
+    content still stored at the end of the series (returned value excludes it)."""
+    from scipy.signal import lfilter
+    if tau_h <= 0:
+        return x.copy()
+    a = 1.0 - np.exp(-dt / tau_h)
+    return a * lfilter([1.0], [1.0, -(1.0 - a)], x)
