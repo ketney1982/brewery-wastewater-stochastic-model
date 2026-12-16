@@ -38,6 +38,8 @@ if __name__ == "__main__":
     ap.add_argument("--eq_residence", type=float, default=None)
     ap.add_argument("--scenarios", nargs="+", default=None)
     ap.add_argument("--structure", default="M0")
+    ap.add_argument("--calendar", default=None,
+                    help="alternative operating calendar of model/config/calendars.yaml (default: the reference calendar of breweries.yaml)")
     ap.add_argument("--extra_conc", type=float, default=0.0,
                     help="structures with unrepresented COD (M1, M4): concentration (g/L) of the water that the omitted "
                          "sources carry with their COD; 0 (default) = no associated volume, as in the reference definition of M1")
@@ -58,6 +60,7 @@ if __name__ == "__main__":
         df, surf = monte_carlo.run_design(c, a.K, a.R, base=a.base, scenarios=a.scenarios, prior=a.prior,
                                           dependence=a.dependence, processes=a.processes, dt_min=a.dt,
                                           opt_over=opt or None, mass_profile=a.mass_profile, structure=a.structure,
+                                          calendar=a.calendar,
                                           extra_conc_gL=a.extra_conc, checkpoint_dir=a.checkpoint_dir, chunk=a.chunk,
                                           progress=a.checkpoint_dir is not None)
         df.to_parquet(out / f"mc_{a.tag}_{c}.parquet", index=False)

@@ -33,7 +33,7 @@ def test_frozen_variants_reproduce_the_frozen_headline_verdicts():
     a = r[(r.level == "A") & r.variant.str.startswith("frozen") & r.config.str.startswith("headline")].verdict.iloc[0]
     b = r[(r.level == "B") & r.variant.str.startswith("frozen") & r.config.str.startswith("headline")].verdict.iloc[0]
     d = r[(r.level == "D") & r.variant.str.startswith("frozen") & (r.config == "B3")].verdict.iloc[0]
-    assert a == v["A (hydraulic)"] and b == v["B (COD dynamics)"] and d == v["D (fermentation contribution)"]
+    assert a == v["A (hydraulic)"] and b == v["B (COD dynamics)"] and d == v["D (departmental COD concentrations)"]
 
 
 def test_leave_one_out_has_both_directions_and_best_is_not_worse_than_worst():

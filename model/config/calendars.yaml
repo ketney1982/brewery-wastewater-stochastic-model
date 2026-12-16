@@ -1,0 +1,42 @@
+# Author: Ketney Otto
+# Alternative operating calendars of the virtual breweries (design assumptions, evidence class D; NOT measured plants).
+# Each calendar replaces some keys of the reference configuration in breweries.yaml; keys that are not listed keep their
+# reference value. The reference calendar is `base` (no override). The number of brews per week is the same as in the
+# reference calendar in every alternative (8, 20 and 72 for B1, B2 and B3), so that the alternatives change WHEN the
+# discharges occur and not how much beer is brewed; the realised output (postponed brews, packaged beer) is reported
+# with the results. Times: hours. Weekdays: 0 = Monday ... 6 = Sunday.
+
+weekend_cellar:        # cellar and packaging are also staffed at weekends
+  label: "Staffed weekends: cellar and packaging also at the weekend"
+  B1:
+    cellar_window: {days: [0, 1, 2, 3, 4, 5], start_h: 7.0, end_h: 15.0}
+    packaging_window: {days: [1, 3, 5], start_h: 7.0, end_h: 15.0}
+  B2:
+    cellar_window: {days: [0, 1, 2, 3, 4, 5, 6], start_h: 6.0, end_h: 22.0}
+    packaging_window: {days: [0, 1, 2, 3, 4, 5], start_h: 6.0, end_h: 22.0}
+  B3:
+    packaging_window: {days: [0, 1, 2, 3, 4, 5, 6], start_h: 0.0, end_h: 24.0}
+
+compressed_week:       # the same number of brews per week on fewer days
+  label: "Compressed brewing week: same brews per week on fewer days"
+  B1:
+    brew_days: [0, 1]
+    brew_starts_h: [6.0, 10.0, 14.0, 18.0]
+  B2:
+    brew_days: [0, 1, 2, 3]
+    brew_starts_h: [5.0, 8.0, 11.0, 14.0, 17.0]
+  B3:
+    brew_days: [0, 1, 2, 3]
+    brew_starts_h: [0.0, 1.25, 2.5, 3.75, 5.0, 6.25, 7.5, 8.75, 10.0, 11.25, 12.5, 13.75, 15.0, 16.25, 17.5, 18.75, 20.0, 21.25]
+
+short_shifts:          # shorter staffed windows for cellar work and packaging
+  label: "Shorter staffed windows for cellar work and packaging"
+  B1:
+    cellar_window: {days: [0, 1, 2, 3, 4], start_h: 7.0, end_h: 11.0}
+    packaging_window: {days: [1, 3], start_h: 7.0, end_h: 11.0}
+  B2:
+    cellar_window: {days: [0, 1, 2, 3, 4, 5], start_h: 6.0, end_h: 14.0}
+    packaging_window: {days: [0, 1, 2, 3, 4], start_h: 6.0, end_h: 14.0}
+  B3:
+    cellar_window: {days: [0, 1, 2, 3, 4, 5], start_h: 6.0, end_h: 22.0}
+    packaging_window: {days: [0, 1, 2, 3, 4, 5], start_h: 6.0, end_h: 22.0}

@@ -21,7 +21,7 @@ excluded candidates: `data/excluded_records.csv`.
 | A | hydraulic dynamics | partial | one small plant; excluded streams; weekday means not independent |
 | B | COD dynamics at a treatment inlet | partial | one 300-h window; no flow; unknown equalisation |
 | C | organic load of one plant (flow × COD) | **impossible** | no source gives flow and COD of the same plant at sub-daily resolution |
-| D | fermentation contribution | partial | one plant, concentrations only, no volumes |
+| D | departmental COD concentrations (plausibility; the contribution of fermentation to the load cannot be tested) | partial | one plant, concentrations only, no volumes |
 | E | TPAF, TCEP, TRMI, POLR, PCC, EOL | **impossible** | require synchronised sub-daily load; only the P99/mean concentration ratio is available as a proxy (inside B) |
 
 Repository search (16 December 2026; Zenodo, OSF, OpenAIRE, DataCite, general web search): no public dataset with synchronised

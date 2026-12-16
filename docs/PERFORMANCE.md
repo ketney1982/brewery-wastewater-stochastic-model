@@ -90,8 +90,9 @@ of this machine. Projected for a full rerun of the main experiment (120 000 traj
   same behaviour against the stored files (480 values checked: 64 % bit-identical, maximum 1.05e-15), so the difference comes from the
   build that wrote the stored files (CPU/NumPy summation order), not from the optimisation.
 * `model/tests/test_performance.py` (13 tests) repeats these checks (golden values from the original code at 1e-12 relative, serial
-  against parallel, worker count, completeness and duplicates, resume, corrupt block, cache key). Suite: 176 tests pass
-  (126 existing + 50 new); without Numba 174 pass and the 2 Numba-specific tests are skipped.
+  against parallel, worker count, completeness and duplicates, resume, corrupt block, cache key). Suite after the later
+  additions (alternative calendars, sampling operators, `run_all.py`): 217 tests pass in 50.6 s with Numba (126 existing + 91 new);
+  without Numba (`SBREW_NUMBA=0`) 215 pass in 46.3 s and the 2 Numba-specific tests are skipped.
 
 ## 5. Incremental computation
 
@@ -99,3 +100,18 @@ The external validation needed S0 only, so it reused the 2 000 x 20 stored S0 ro
 stored columns already contain (area concentrations, mean concentration) and regenerated just 4 000 of the 40 000 trajectories per
 configuration (10 %), with their original seeds, in 34-55 s per configuration on 12 workers. A cache key that includes the code, the
 configuration files and the library versions prevents a stale block from being reused after a change.
+
+## 6. Alternative calendars and sampling protocols
+
+Measured with the optimised code (Numba) and `SBREW_PROCESSES=14` on the machine above. None of these values is projected.
+
+| Step | Script | Measured time |
+|---|---|---|
+| Alternative operating calendars, one run (3 configurations, K = 200, R = 10, 12 scenarios) | `model/run_calendars.sh` | 3.1-3.9 min (6 runs: 3 calendars x M0, M4) |
+| Frozen temporal validation (4 000 regenerated S0 trajectories per configuration and the evaluation) | `model/run_external_validation.py` | 4 min 24 s |
+| Observation operators, structures M0-M4, sampling protocols (`--stage structures`) | `model/run_external_validation_observation.py` | 24 min 45 s |
+
+The 67 min for the main experiment were measured with the original code; the 39 min quoted in section 3 for the optimised code
+is a projection and has not been measured. The sampling operators add the level-B statistics of hourly grab samples and the
+composites for every clock time of the first sample to the trajectory record without changing the frozen descriptors
+(`model/tests/test_calendars.py` checks that offset 0 reproduces the stored values to a relative 1e-12).

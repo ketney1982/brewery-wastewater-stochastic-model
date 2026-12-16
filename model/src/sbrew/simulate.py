@@ -26,6 +26,7 @@ from .scenarios import apply, bbt_recovered_beer, cip_stock_at, hs_mask
 _PAR = load_yaml("parameters.yaml")
 _SC = load_yaml("scenarios.yaml")
 _BR = load_yaml("breweries.yaml")
+_CAL = load_yaml("calendars.yaml")
 STRUCTURES = {"M0": dict(), "M1": dict(extra=True), "M2": dict(atten=True), "M3": dict(resources=True),
               "M4": dict(extra=True, atten=True, resources=True)}
 AREAS = ["brewhouse", "fermentation", "cellar", "packaging", "utilities", "unrepresented"]
@@ -48,8 +49,23 @@ def struct_mid(structure: str) -> dict:
                 atten_tau_h=0.5 * (sp["atten_tau_h"]["low"] + sp["atten_tau_h"]["high"]) if st.get("atten") else 0.0)
 
 
-def build_events(config, th, seed, structure, sp, horizon_h):
+def brewery_config(config: str, calendar: str | None = None) -> dict:
+    """Configuration of a virtual brewery under an operating calendar. `None` (or 'base') is the reference configuration of
+    breweries.yaml; the alternatives of calendars.yaml replace the keys they list (brew days and start times, staffed windows)."""
     cfg = _BR[config]
+    if calendar in (None, "base"):
+        return cfg
+    if calendar not in _CAL or calendar == "label":
+        raise KeyError(f"unknown calendar {calendar!r}; available: base, " + ", ".join(calendar_names()))
+    return {**cfg, **_CAL[calendar].get(config, {})}
+
+
+def calendar_names() -> list[str]:
+    return [k for k, v in _CAL.items() if isinstance(v, dict)]
+
+
+def build_events(config, th, seed, structure, sp, horizon_h, calendar=None):
+    cfg = brewery_config(config, calendar)
     st = STRUCTURES[structure]
     ev = generate(cfg, th, seed, _PAR, horizon_h, resources=bool(st.get("resources")))
     if st.get("extra"):
@@ -60,7 +76,7 @@ def build_events(config, th, seed, structure, sp, horizon_h):
 
 @lru_cache(maxsize=None)
 def nominal_design(config: str, structure: str = "M0", dt_min: float = 15.0, n_real: int = 5,
-                   extra_conc_gL: float = 0.0) -> dict:
+                   extra_conc_gL: float = 0.0, calendar: str | None = None) -> dict:
     """Design values fixed before simulation (audit C03, C04): nominal parameters, mid-range structural
     parameters, n_real realisations with dedicated seeds; S0 only."""
     sim = _PAR["simulation"]
@@ -71,7 +87,7 @@ def nominal_design(config: str, structure: str = "M0", dt_min: float = 15.0, n_r
     q, qh, lrate = [], [], []
     for r in range(n_real):
         ev = build_events(config, th, np.random.SeedSequence([20261215, 99, {"B1": 1, "B2": 2, "B3": 3}[config], r]),
-                          structure, sp, horizon_h)
+                          structure, sp, horizon_h, calendar)
         d = apply(ev, _SC["S0"], dict(_SC["options"]))
         Q, L = series(d, n_bins, dt)
         Qh, _ = series(d, n_bins, dt, mask=hs_mask(d.typ))
@@ -126,8 +142,8 @@ def masking_surface(L, dt, rate, kappas, per_day):
 def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None = None,
         dt_min: float | None = None, opt_over: dict | None = None, mass_profile: str = "rect",
         keep_series: bool = False, kappas=None, structure: str = "M0", sp: dict | None = None,
-        return_L: bool = False) -> Dict[str, dict]:
-    cfg = _BR[config]
+        return_L: bool = False, calendar: str | None = None) -> Dict[str, dict]:
+    cfg = brewery_config(config, calendar)
     sim = _PAR["simulation"]
     opt = dict(_SC["options"]); opt.update(opt_over or {})
     kappas = kappas or opt["kappa"]
@@ -139,8 +155,8 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
     w0 = int(round(24.0 * sim["warmup_d"] / dt))
     per_day = int(round(24.0 / dt))
     sp = sp or struct_mid(structure)
-    ev = build_events(config, th, seed, structure, sp, horizon_h)
-    design = nominal_design(config, structure, dtm, extra_conc_gL=float(sp.get("extra_conc_gL", 0.0)))
+    ev = build_events(config, th, seed, structure, sp, horizon_h, calendar)
+    design = nominal_design(config, structure, dtm, extra_conc_gL=float(sp.get("extra_conc_gL", 0.0)), calendar=calendar)
     t_lo, t_hi = 24.0 * sim["warmup_d"], horizon_h
     tr = ev.transfers
     inb = (tr[:, 0] >= t_lo) & (tr[:, 0] < t_hi) if len(tr) else np.zeros(0, bool)   # batches packaged inside the window

@@ -5,7 +5,7 @@ Written AFTER the protocol freeze and after the frozen verdicts were known. None
 four questions about the comparability of the observed and the simulated quantities:
 
 1. B5 (mean COD at the treatment inlet). The observed value is the arithmetic mean of 300 hourly concentrations, but the
-   frozen comparison used the flow-weighted annual COD (FWCOD) of the stored trajectories. Here the model statistic is the
+   frozen comparison used the flow-weighted COD (FWCOD, over the 90-day simulation window) of the stored trajectories. Here the model statistic is the
    arithmetic mean of the hourly concentration of the same 300-h windows (raw stream and mixed tanks), for every structure.
 2. Structures M1-M4. Levels A and B were evaluated for the reference structure M0 only. They are repeated for M1 (unrepresented
    COD), M2 (collection attenuation), M3 (crew and CIP limits) and M4 (all three), with the structural draws of the main run.
@@ -18,6 +18,13 @@ four questions about the comparability of the observed and the simulated quantit
 4. Level D, filtered COD. Mielcarek et al. determined COD on filtered samples, the model gives total COD. Filtered COD cannot exceed
    total COD, so the observed value is a lower bound of the observed total COD. The filtered fraction f that would be needed for
    consistency is reported for every department, and the number of consistent comparisons is recomputed for fixed fractions.
+
+5. Sampling protocol. The frozen comparison treats every observed hour as the flow-weighted mean concentration of that hour (a composite).
+   The hourly COD of the plant of Xu et al. may instead be a grab (instantaneous) sample, and the benchmark composites of other
+   plants depend on the clock time of the first sample. For every structure the level-B statistics and the mean COD are recomputed for
+   hourly grab samples, for grabs restricted to 06-18 h, 18-06 h, weekdays and the weekend, and for four grabs per day; and the
+   mean and the coefficient of variation of the composites of the benchmarking (daily composites of four grabs 6 h apart, 8-h
+   composites, 24-h composites) are recomputed for every clock time of the first sample.
 
 Usage:  python model/run_external_validation_observation.py [--processes P] [--stride 10] [--stage all|levelD|structures]
 Output: results/ExternalValidation/observation_*.csv
@@ -41,6 +48,7 @@ from sbrew import scenarios, simulate  # noqa: E402
 from sbrew.events import T  # noqa: E402
 from sbrew.profiles import window_fraction  # noqa: E402
 import run_external_validation as rv  # noqa: E402
+import run_benchmark as rb  # noqa: E402
 
 DATA, OUT = rv.DATA, rv.OUT
 K, R, BASE, CONFIGS = rv.K, rv.R, rv.BASE, rv.CONFIGS
@@ -72,7 +80,7 @@ def _task_struct(a):
     out = []
     for r in range(R_):
         seed = np.random.SeedSequence([base, mc.CFG_ID[config], k + 1, r])                 # a new SeedSequence for every call
-        rec = ev.trajectory_record(config, th, seed, _sp_use(structure, sp), structure)
+        rec = ev.trajectory_record(config, th, seed, _sp_use(structure, sp), structure, sampling=True)
         rec.update(config=config, k=k, r=r)
         out.append(rec)
     return out
@@ -140,8 +148,49 @@ def circ_band(hours, obs_hour: float, probs=(2.5, 97.5)) -> dict:
     return dict(consistent=bool(lo <= o <= hi), P2_5=to_h(lo), P50=to_h(med), P97_5=to_h(hi))
 
 
+BENCH_SAMPLED = {"mean_grab4": "S_grab4_mean", "CV_grab4": "S_grab4_cv", "mean_comp8h": "S_comp8_mean", "CV_comp8h": "S_comp8_cv",
+                 "mean_comp24h": "S_comp24_mean"}
+BENCH_OFFSETS = {"S_grab4": ev.GRAB4_OFFSETS_H, "S_comp8": ev.COMP8_OFFSETS_H, "S_comp24": ev.COMP24_OFFSETS_H}
+
+
+def sampling_tables(structure: str, trajs: dict, xobs: dict) -> dict:
+    """Level B and mean COD under the sampling schemes, and the benchmark composites for every clock time of the first sample."""
+    pt = xobs["point"]; i_mean = ev.B_STATS.index("mean_mgL")
+    mB, mS, mC, vB = [], [], [], []
+    # level B for the two protocols
+    for label, key in (("hourly composite (frozen)", "B"), ("hourly grab", "Bg")):
+        sub = {c: dict(df=trajs[c]["df"], B=trajs[c][key]) for c in CONFIGS}
+        rB, _, vb, iB = rv.evaluate_B(sub, xobs)
+        for _, r in vb.iterrows():
+            if str(r.config).startswith("headline"):
+                continue
+            vB.append(dict(structure=structure, protocol=label, config=str(r.config).split(" (")[0], consistent_tau_h=r.consistent_tau_h, verdict=r.verdict_config))
+        sel = rB[rB.metric.str.contains("B1_cv|B2_acf1|B3_acf24|B4_p99")]
+        for _, r in sel.iterrows():
+            mB.append(dict(structure=structure, protocol=label, config=r.config, residence=r.stream, metric=r.metric, observed=r.observed,
+                           model_P2_5=r.model_P2_5, model_P50=r.model_P50, model_P97_5=r.model_P97_5, status=r.status))
+    for config in CONFIGS:
+        Sm = trajs[config]["Sm"]
+        for it, tau in enumerate(ev.TAUS_H):
+            for j, scheme in enumerate(ev.SAMPLING_SCHEMES):
+                v = ev.verdict_scalar(pt[i_mean], Sm[:, :, it, j].ravel())
+                mS.append(dict(structure=structure, config=config, tau_h=tau, scheme=scheme,
+                               **{k_: v.get(k_) for k_ in ("observed", "model_P2_5", "model_P50", "model_P97_5", "status", "n_model")}))
+        df = trajs[config]["df"]
+        for bid, st_, src, rec, cfg, col, obs_v, note in rb.POINT:
+            if cfg != config or col not in BENCH_SAMPLED:
+                continue
+            stem = BENCH_SAMPLED[col]; pre = stem.rsplit("_", 1)[0]
+            for o in BENCH_OFFSETS[pre]:
+                v = ev.verdict_scalar(float(obs_v), df[f"{stem}_o{o}"].to_numpy(float))
+                mC.append(dict(structure=structure, benchmark_id=bid, config=config, statistic=col, first_sample_hour=o,
+                               **{k_: v.get(k_) for k_ in ("observed", "model_P2_5", "model_P50", "model_P97_5", "status", "n_model")}))
+    return dict(level_B=pd.DataFrame(vB), level_B_metrics=pd.DataFrame(mB), mean=pd.DataFrame(mS), composites=pd.DataFrame(mC))
+
+
 def structures_and_b5(stride: int, processes: int, obs: dict, xobs: dict):
     rowsA, rowsB, rowsB5, metA, rowsI, metB = [], [], [], [], [], []
+    samp = {k_: [] for k_ in ("level_B", "level_B_metrics", "mean", "composites")}
     pt = xobs["point"]; i_mean = ev.B_STATS.index("mean_mgL")
     for structure in STRUCTURES:
         trajs = {}
@@ -150,7 +199,9 @@ def structures_and_b5(stride: int, processes: int, obs: dict, xobs: dict):
             t0 = time.perf_counter()
             recs = _run(_task_struct, [(config, k, R, thetas[k], sps[k], BASE, structure) for k in range(0, K, stride)], processes)
             B = np.stack([r.pop("_B") for r in recs]).astype(np.float32)
-            trajs[config] = dict(df=pd.DataFrame(recs), B=B)
+            Bg = np.stack([r.pop("_Bg") for r in recs]).astype(np.float32)
+            Sm = np.stack([r.pop("_Sm") for r in recs]).astype(np.float32)
+            trajs[config] = dict(df=pd.DataFrame(recs), B=B, Bg=Bg, Sm=Sm)
             print(f"[{structure} {config}] {len(recs)} trajectories in {time.perf_counter() - t0:.1f} s", flush=True)
             for it, tau in enumerate(ev.TAUS_H):                       # B5 with the arithmetic window mean
                 v = ev.verdict_scalar(pt[i_mean], B[:, :, it, i_mean].ravel())
@@ -168,9 +219,11 @@ def structures_and_b5(stride: int, processes: int, obs: dict, xobs: dict):
         for _, r in vB.iterrows():
             rowsB.append(dict(structure=structure, config=str(r.config).split(" (")[0], consistent_tau_h=r.consistent_tau_h, verdict=r.verdict_config))
         rowsI.append(iB.assign(structure=structure))
+        for k_, v_ in sampling_tables(structure, trajs, xobs).items():
+            samp[k_].append(v_)
         metB.append(rB[rB.metric.str.contains("cv|acf1|acf24|p99")].assign(structure=structure))
     return (pd.DataFrame(rowsA), pd.DataFrame(metA), pd.DataFrame(rowsB), pd.DataFrame(rowsB5), pd.concat(rowsI, ignore_index=True),
-            pd.concat(metB, ignore_index=True))
+            pd.concat(metB, ignore_index=True), {k_: pd.concat(v_, ignore_index=True) for k_, v_ in samp.items()})
 
 
 def _circular_a4(rA: pd.DataFrame, vA: pd.DataFrame, trajs: dict, obs: dict):
@@ -254,7 +307,7 @@ def main():
         dF.to_csv(OUT / "observation_level_D_filtered_fraction.csv", index=False)
         print(dD[["config", "weighting", "fermentation_house", "racking_kegging", "n_consistent_of_7", "verdict", "departments_consistent"]].to_string())
     if a.stage in ("all", "structures"):
-        vA, mA, vB, b5, iB, mB = structures_and_b5(a.stride, a.processes, obs, xobs)
+        vA, mA, vB, b5, iB, mB, samp = structures_and_b5(a.stride, a.processes, obs, xobs)
         vA.to_csv(OUT / "observation_structures_level_A.csv", index=False)
         mA.to_csv(OUT / "observation_structures_level_A_metrics.csv", index=False)
         vB.to_csv(OUT / "observation_structures_level_B.csv", index=False)
@@ -262,6 +315,10 @@ def main():
         mB[["structure", "config", "stream", "metric", "observed", "model_P2_5", "model_P50", "model_P97_5", "status"]].to_csv(
             OUT / "observation_structures_level_B_metrics.csv", index=False)
         b5.to_csv(OUT / "observation_B5_window_mean.csv", index=False)
+        samp["level_B"].to_csv(OUT / "observation_sampling_level_B.csv", index=False)
+        samp["level_B_metrics"].to_csv(OUT / "observation_sampling_level_B_metrics.csv", index=False)
+        samp["mean"].to_csv(OUT / "observation_sampling_B5_mean.csv", index=False)
+        samp["composites"].to_csv(OUT / "observation_sampling_composites.csv", index=False)
         print(vA.to_string()); print(vB.to_string()); print(b5.to_string())
 
 

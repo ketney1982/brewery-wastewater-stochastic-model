@@ -1,0 +1,31 @@
+structure,protocol,config,consistent_tau_h,verdict
+M0,hourly composite (frozen),B1,240,inconclusive
+M0,hourly composite (frozen),B2,240,inconclusive
+M0,hourly composite (frozen),B3,72;120,supported
+M0,hourly grab,B1,240,inconclusive
+M0,hourly grab,B2,240,inconclusive
+M0,hourly grab,B3,72;120,supported
+M1,hourly composite (frozen),B1,none,not supported
+M1,hourly composite (frozen),B2,none,not supported
+M1,hourly composite (frozen),B3,none,not supported
+M1,hourly grab,B1,none,not supported
+M1,hourly grab,B2,none,not supported
+M1,hourly grab,B3,none,not supported
+M2,hourly composite (frozen),B1,none,not supported
+M2,hourly composite (frozen),B2,none,not supported
+M2,hourly composite (frozen),B3,none,not supported
+M2,hourly grab,B1,none,not supported
+M2,hourly grab,B2,none,not supported
+M2,hourly grab,B3,none,not supported
+M3,hourly composite (frozen),B1,none,not supported
+M3,hourly composite (frozen),B2,none,not supported
+M3,hourly composite (frozen),B3,none,not supported
+M3,hourly grab,B1,none,not supported
+M3,hourly grab,B2,240,inconclusive
+M3,hourly grab,B3,72;120,supported
+M4,hourly composite (frozen),B1,none,not supported
+M4,hourly composite (frozen),B2,none,not supported
+M4,hourly composite (frozen),B3,none,not supported
+M4,hourly grab,B1,none,not supported
+M4,hourly grab,B2,none,not supported
+M4,hourly grab,B3,none,not supported

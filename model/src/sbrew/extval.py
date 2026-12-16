@@ -8,6 +8,7 @@ distribution distances. RMSE, NSE and KGE are not used.
 """
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -219,9 +220,43 @@ def _hourly(x, dt):
     return x[: nh * per_h].reshape(nh, per_h).sum(axis=1)
 
 
-def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str = "M0") -> dict:
+# sampling protocols of the post hoc analysis of the sampling operator (run_external_validation_observation.py)
+SAMPLING_SCHEMES = ["hourly composite (frozen)", "hourly grab", "hourly grabs 06-18 h", "hourly grabs 18-06 h",
+                    "four grabs per day, 6 h apart", "hourly grabs on weekdays", "hourly grabs at the weekend"]
+GRAB4_OFFSETS_H = tuple(range(6))                  # clock hour of the first of four grabs 6 h apart
+COMP8_OFFSETS_H = tuple(range(8))                  # clock hour at which the first 8-h composite starts
+COMP24_OFFSETS_H = (0, 6, 12, 18)                  # clock hour at which the 24-h composite starts
+
+
+def _window_sampling(Q, L, dt: float) -> dict:
+    """Mean and coefficient of variation of the compared composite statistics of the benchmarking (daily composites of four grabs 6 h
+    apart, 8-h composites, flow-weighted 24-h composites) for different clock times of the first sample, from the raw 15-min series of
+    the analysis window. Offset 0 is the definition used in the benchmarking (simulate.run)."""
+    per_h = int(round(1.0 / dt)); per_day = 24 * per_h
+    with np.errstate(divide="ignore", invalid="ignore"):
+        C = np.where(Q > 0, 1000.0 * L / np.where(Q > 0, Q, 1.0), np.nan)
+    out = {}
+    for o in GRAB4_OFFSETS_H:
+        x = C[o * per_h:]; nd = len(x) // per_day
+        G = np.nanmean(x[: nd * per_day].reshape(nd, per_day)[:, ::6 * per_h], axis=1)
+        out[f"S_grab4_mean_o{o}"] = float(np.nanmean(G)); out[f"S_grab4_cv_o{o}"] = float(np.nanstd(G) / np.nanmean(G))
+    for o in COMP8_OFFSETS_H:
+        q, l = Q[o * per_h:], L[o * per_h:]; k8 = 8 * per_h; n8 = len(q) // k8
+        C8 = 1000.0 * l[: n8 * k8].reshape(n8, k8).sum(1) / q[: n8 * k8].reshape(n8, k8).sum(1)
+        out[f"S_comp8_mean_o{o}"] = float(C8.mean()); out[f"S_comp8_cv_o{o}"] = float(C8.std() / C8.mean())
+    for o in COMP24_OFFSETS_H:
+        q, l = Q[o * per_h:], L[o * per_h:]; nd = len(q) // per_day
+        Cd = 1000.0 * l[: nd * per_day].reshape(nd, per_day).sum(1) / q[: nd * per_day].reshape(nd, per_day).sum(1)
+        out[f"S_comp24_mean_o{o}"] = float(Cd.mean()); out[f"S_comp24_cv_o{o}"] = float(Cd.std() / Cd.mean())
+    return out
+
+
+def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str = "M0", sampling: bool = False) -> dict:
     """S0 trajectory of the main experiment (same events, same seed) and the descriptors needed for Levels A, B, D.
-    The series are rebuilt exactly as in simulate.run (apply -> series), so the stored S0 descriptors are reproduced."""
+    The series are rebuilt exactly as in simulate.run (apply -> series), so the stored S0 descriptors are reproduced.
+    With `sampling=True` the record also holds the level-B statistics of hourly grab samples (`_Bg`), the window means under the
+    sampling schemes `SAMPLING_SCHEMES` (`_Sm`) and the benchmark composites for other clock times of the first sample (keys `S_*`);
+    the other fields are unchanged."""
     from . import simulate
     sim = simulate._PAR["simulation"]
     dt = sim["dt_min"] / 60.0
@@ -258,6 +293,9 @@ def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str 
     # Level B: raw and tank-attenuated hourly concentration, 7 windows of 300 h
     nwin = (len(Qw) // int(round(1.0 / dt))) // WIN_H
     B = np.full((nwin, len(TAUS_H), len(B_STATS)), np.nan)
+    if sampling:
+        Bg = np.full_like(B, np.nan); Sm = np.full((nwin, len(TAUS_H), len(SAMPLING_SCHEMES)), np.nan)
+        per_h = int(round(1.0 / dt))
     for it, tau in enumerate(TAUS_H):
         Qt = Q if tau == 0 else linear_reservoir(Q, tau, dt)
         Lt = L if tau == 0 else linear_reservoir(L, tau, dt)
@@ -266,7 +304,24 @@ def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str 
             c = np.where(qh > 1e-9, 1000.0 * lh / np.where(qh > 1e-9, qh, 1.0), np.nan)
         for w in range(nwin):
             B[w, it] = series_stats(c[w * WIN_H:(w + 1) * WIN_H])
+        if sampling:                                   # instantaneous concentration at the start of every hour (grab) instead of the hourly mean
+            nh = len(qh)
+            qi = Qt[w0:][: nh * per_h: per_h]; li = Lt[w0:][: nh * per_h: per_h]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                cg = np.where(qi > 0, 1000.0 * li / np.where(qi > 0, qi, 1.0), np.nan)
+            hod = np.arange(nh) % 24; dow = (np.arange(nh) // 24 + sim["warmup_d"]) % 7
+            for w in range(nwin):
+                sl = slice(w * WIN_H, (w + 1) * WIN_H)
+                x, xc, h, dw = cg[sl], c[sl], hod[sl], dow[sl]
+                Bg[w, it] = series_stats(x)
+                with np.errstate(all="ignore"), warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    Sm[w, it] = [np.nanmean(xc), np.nanmean(x), np.nanmean(x[(h >= 6) & (h < 18)]), np.nanmean(x[(h < 6) | (h >= 18)]),
+                                 np.nanmean(x[h % 6 == 0]), np.nanmean(x[dw < 5]), np.nanmean(x[dw >= 5])]
     rec["_B"] = B
+    if sampling:
+        rec["_Bg"] = Bg; rec["_Sm"] = Sm
+        rec.update(_window_sampling(Qw, Lw, dt))
     # Level D (Hubert): concentration of packaging events inside the window
     t_lo = 24.0 * sim["warmup_d"]
     pk = (d.typ == T["packaging"]) & (d.t0 >= t_lo) & (d.V > 0)

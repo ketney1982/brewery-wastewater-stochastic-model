@@ -1,13 +1,21 @@
 # Author: Ketney Otto
-"""Reproduce the full study (tests -> main Monte Carlo -> structural family -> robustness -> attribution ->
-sensitivity -> flow peaks -> benchmark -> statistics -> CSV export of the Parquet results).
+"""Reproduce the full study (tests -> main Monte Carlo -> structural family -> robustness -> alternative operating calendars ->
+attribution -> sensitivity -> flow peaks -> benchmark -> statistics -> CSV export of the Parquet results -> industrial temporal
+validation and its post hoc analyses, which read the exported CSV files of the main experiment).
 Measured cost with SBREW_PROCESSES=14 on a 16-thread workstation: main Monte Carlo (K = 2000, R = 20, three configurations) 67 min; each run of the structural family
 or of the unrepresented-load variants (K = 200, R = 10) 3.5-4.2 min; each robustness case (K = 100, R = 10) 1.4-3.5 min; benchmark and statistical steps a few minutes in total;
 CSV export about 15 min (see `timings` in results/Raw_Simulation/mc_*_metadata.json). The worker count is set with the environment variable SBREW_PROCESSES (default 2);
 the compute-bound steps scale roughly with it (not measured with 2 processes).
-Usage: python model/run_all.py [--quick | --export-only]
-  --quick        K=20, R=5 smoke reproduction (tag 'quick'; statistics use tag 'main' and are not regenerated)
-  --export-only  only convert the Parquet results in results/ to the CSV files of the repository
+The alternative calendars (model/run_calendars.sh: three calendars under M0 and M4, K = 200, R = 10) took about 3.3 min per run
+(measured with the optimised code and SBREW_PROCESSES=14; 6 runs). The temporal validation was measured with 12 processes:
+regeneration and evaluation of the frozen protocol 34-55 s per configuration, sensitivity analyses about 6 min; the analyses of the compared
+quantities (observation operators, structures M0-M4, sampling protocols) have the measured time given in docs/PERFORMANCE.md.
+Times measured with the original code are marked as such in docs/PERFORMANCE.md; the 39 min given there for the optimised main
+experiment is a projection, not a measurement.
+Usage: python model/run_all.py [--quick | --export-only | --temporal-only]
+  --quick          K=20, R=5 smoke reproduction (tag 'quick'; statistics use tag 'main' and are not regenerated)
+  --export-only    only convert the Parquet results in results/ to the CSV files of the repository
+  --temporal-only  only the industrial temporal validation (needs the exported CSV files of the main experiment, results/Raw_Simulation)
 """
 import argparse
 import gzip
@@ -22,6 +30,14 @@ ROOT = Path(__file__).resolve().parents[1]
 def run(cmd):
     print(">>", " ".join(cmd), flush=True)
     subprocess.run(cmd, cwd=ROOT, check=True)
+
+
+def temporal_validation(py):
+    """Frozen-protocol temporal validation, its sensitivity analyses and the post hoc analyses of the compared quantities. They read the
+    stored S0 results of the main experiment as CSV files, so they run after the export."""
+    run([py, "model/run_external_validation.py"])
+    run([py, "model/run_external_validation_sensitivity.py"])
+    run([py, "model/run_external_validation_observation.py"])
 
 
 def export_csv():
@@ -55,10 +71,14 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--export-only", action="store_true")
+    ap.add_argument("--temporal-only", action="store_true")
     a = ap.parse_args()
     py = sys.executable
     if a.export_only:
         export_csv()
+        sys.exit(0)
+    if a.temporal_only:
+        temporal_validation(py)
         sys.exit(0)
     run([py, "-m", "pytest", "-q", "model/tests"])
     if a.quick:
@@ -68,6 +88,7 @@ if __name__ == "__main__":
     run([py, "model/run_simulation.py", "--K", "2000", "--R", "20", "--tag", "main"])
     run(["bash", "model/run_structural.sh"])
     run(["bash", "model/run_robustness.sh"])
+    run(["bash", "model/run_calendars.sh"])
     run([py, "model/run_attribution.py"])
     run([py, "model/run_sensitivity.py"])
     run([py, "model/run_flowpeaks.py"])
@@ -77,6 +98,8 @@ if __name__ == "__main__":
     run([py, "model/analyze_robustness.py"])
     run([py, "model/analyze_structural.py"])
     run([py, "model/analyze_integrated.py"])
+    run([py, "model/analyze_calendars.py"])
     run([py, "model/analyze_classD.py"])
     run([py, "model/analyze_m1volume.py"])
     export_csv()
+    temporal_validation(py)

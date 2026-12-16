@@ -1,0 +1,37 @@
+{
+  "K": 200,
+  "R": 10,
+  "configs": [
+    "B1",
+    "B2",
+    "B3"
+  ],
+  "tag": "cal_short_shifts_M0",
+  "base": 20261215,
+  "processes": null,
+  "dt": null,
+  "duration_mode": null,
+  "beta": null,
+  "mass_profile": "rect",
+  "prior": "uniform",
+  "dependence": "independent",
+  "eq_residence": null,
+  "scenarios": null,
+  "structure": "M0",
+  "calendar": "short_shifts",
+  "extra_conc": 0.0,
+  "checkpoint_dir": null,
+  "chunk": 25,
+  "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
+  "numpy": "2.2.6",
+  "pandas": "2.2.3",
+  "scipy": "1.16.1",
+  "platform": "Windows-11-10.0.26100-SP0",
+  "started": "2026-12-16 18:19:43",
+  "timings": {
+    "B1": 57.6,
+    "B2": 56.8,
+    "B3": 73.7
+  },
+  "finished": "2026-12-16 18:22:51"
+}

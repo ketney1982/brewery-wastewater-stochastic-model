@@ -106,6 +106,8 @@ def _task(a):
                         surf.setdefault((s, fam, kap, h), []).append(v)
             row = {kk: v for kk, v in res.items() if not kk.startswith("_")}
             row.update(config=config, k=k, r=r, scenario=s, structure=structure, rateB_kgh=rateB)
+            if kw.get("calendar"):
+                row["calendar"] = kw["calendar"]
             rows.append(row)
     srows = [dict(config=config, k=k, scenario=s, family=f, kappa=kap, monitor_h=h, TRMI=float(np.mean(v)),
                   structure=structure) for (s, f, kap, h), v in surf.items()]
@@ -196,7 +198,8 @@ def run_design(config: str, K: int, R: int, base: int = 20261215, scenarios: Ite
     thetas, _ = outer_draws(config, K, base, prior, dependence)
     sps = structural_draws(config, K, base)
     simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0,
-                            extra_conc_gL=float(kw.get("extra_conc_gL", 0.0)) if simulate.STRUCTURES[kw.get("structure", "M0")].get("extra") else 0.0)   # computed once before forking
+                            extra_conc_gL=float(kw.get("extra_conc_gL", 0.0)) if simulate.STRUCTURES[kw.get("structure", "M0")].get("extra") else 0.0,
+                            calendar=kw.get("calendar"))   # computed once before forking
     tasks = [(config, k, R, thetas[k], base, scenarios, kw, sps[k]) for k in range(K)]
     _single_thread_env()
     if checkpoint_dir is None:

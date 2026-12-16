@@ -276,7 +276,7 @@ def evaluate():
         dict(level="A (hydraulic)", cls="partial", verdict=a_head, basis="less favourable of B1 and B2, stream W_wash"),
         dict(level="B (COD dynamics)", cls="partial", verdict=vB.iloc[-1].verdict_config, basis="all three configurations (Addendum 1)"),
         dict(level="C (organic load, same plant)", cls="impossible", verdict="not testable", basis="no synchronised flow and COD series from one plant"),
-        dict(level="D (fermentation contribution)", cls="partial", verdict=d3, basis="B3 primary"),
+        dict(level="D (departmental COD concentrations)", cls="partial", verdict=d3, basis="B3 primary"),
         dict(level="E (indicators)", cls="impossible", verdict="not testable", basis="no sub-daily load series with design threshold; P99/mean proxy in B")])
     head.to_csv(OUT / "external_validation_verdicts.csv", index=False)
     vA.to_csv(OUT / "level_A_verdicts_by_config.csv", index=False)

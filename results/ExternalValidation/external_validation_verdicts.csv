@@ -2,5 +2,5 @@ level,cls,verdict,basis
 A (hydraulic),partial,not supported,"less favourable of B1 and B2, stream W_wash"
 B (COD dynamics),partial,inconclusive,all three configurations (Addendum 1)
 "C (organic load, same plant)",impossible,not testable,no synchronised flow and COD series from one plant
-D (fermentation contribution),partial,mixed,B3 primary
+D (departmental COD concentrations),partial,mixed,B3 primary
 E (indicators),impossible,not testable,no sub-daily load series with design threshold; P99/mean proxy in B

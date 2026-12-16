@@ -3,7 +3,7 @@
 
 The analyses must (i) use window weights identical to those of the model run, (ii) reproduce the frozen Level D comparison when the
 frozen assignment and the flow-weighted mean are used, (iii) apply the filtered-fraction logic in the right direction and (iv) compare
-the observed arithmetic mean COD with the arithmetic window mean of the model, not with the flow-weighted annual COD.
+the observed arithmetic mean COD with the arithmetic window mean of the model, not with the flow-weighted COD over the 90-day window.
 """
 import sys
 from pathlib import Path
