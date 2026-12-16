@@ -1,0 +1,21 @@
+structure,config,consistent_tau_h,verdict
+M0,B1,240,inconclusive
+M0,B2,240,inconclusive
+M0,B3,72;120,supported
+M0,headline,,inconclusive
+M1,B1,none,not supported
+M1,B2,none,not supported
+M1,B3,none,not supported
+M1,headline,,not supported
+M2,B1,none,not supported
+M2,B2,none,not supported
+M2,B3,none,not supported
+M2,headline,,not supported
+M3,B1,none,not supported
+M3,B2,none,not supported
+M3,B3,none,not supported
+M3,headline,,not supported
+M4,B1,none,not supported
+M4,B2,none,not supported
+M4,B3,none,not supported
+M4,headline,,not supported

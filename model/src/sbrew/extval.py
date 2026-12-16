@@ -231,6 +231,9 @@ def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str 
     opt = dict(simulate._SC["options"])
     d = scenarios.apply(ev, simulate._SC["S0"], opt)
     Q, L = simulate.series(d, n_bins, dt, "rect")
+    tau_c = float((sp_use or {}).get("atten_tau_h", 0.0) or 0.0)           # collection-system attenuation of M2 and M4 (0 for M0, M1, M3)
+    if tau_c > 0:
+        Q = linear_reservoir(Q, tau_c, dt); L = linear_reservoir(L, tau_c, dt)
     Qw, Lw = Q[w0:], L[w0:]
     rec = dict(FWCOD=1000.0 * Lw.sum() / Qw.sum(), mean_Q_m3h=Qw.sum() / (len(Qw) * dt), mean_L_kgh=Lw.sum() / (len(Lw) * dt))
     per_day = int(round(24.0 / dt)); nd = len(Qw) // per_day
@@ -243,6 +246,8 @@ def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str 
     ids = [T[n] for n in WASH_TYPES]
     wash = np.isin(d.typ, ids)
     Qwash, _ = simulate.series(d, n_bins, dt, "rect", wash)
+    if tau_c > 0:
+        Qwash = linear_reservoir(Qwash, tau_c, dt)
     for name, q in (("all", Qw), ("wash", Qwash[w0:])):
         h = hydraulic_structure(q, dt, 0)
         for k in ("WKR", "CV_wd", "CV_h_between_days", "peak_mean", "trough_mean", "circ_hour", "amplitude"):
@@ -285,6 +290,9 @@ def hourly_concentration(config: str, th: dict, seed, sp_use: dict, tau_h: float
     e = simulate.build_events(config, th, seed, structure, sp_use, horizon_h)
     d = scenarios.apply(e, simulate._SC["S0"], dict(simulate._SC["options"]))
     Q, L = simulate.series(d, n_bins, dt, "rect")
+    tau_c = float((sp_use or {}).get("atten_tau_h", 0.0) or 0.0)           # collection-system attenuation of M2 and M4
+    if tau_c > 0:
+        Q = linear_reservoir(Q, tau_c, dt); L = linear_reservoir(L, tau_c, dt)
     if tau_h > 0:
         Q = linear_reservoir(Q, tau_h, dt); L = linear_reservoir(L, tau_h, dt)
     qh = _hourly(Q[w0:], dt); lh = _hourly(L[w0:], dt)

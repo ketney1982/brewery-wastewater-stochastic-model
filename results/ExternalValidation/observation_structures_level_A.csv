@@ -1,0 +1,31 @@
+structure,config,stream,n_consistent,n_tested,verdict
+M0,B1,wash,0,5,not supported
+M0,B1,all,0,5,not supported
+M0,B2,wash,1,5,not supported
+M0,B2,all,1,5,not supported
+M0,B3,wash,2,5,mixed
+M0,B3,all,2,5,mixed
+M1,B1,wash,0,5,not supported
+M1,B1,all,0,5,not supported
+M1,B2,wash,1,5,not supported
+M1,B2,all,1,5,not supported
+M1,B3,wash,2,5,mixed
+M1,B3,all,2,5,mixed
+M2,B1,wash,0,5,not supported
+M2,B1,all,0,5,not supported
+M2,B2,wash,2,5,mixed
+M2,B2,all,1,5,not supported
+M2,B3,wash,3,5,mixed
+M2,B3,all,3,5,mixed
+M3,B1,wash,0,5,not supported
+M3,B1,all,0,5,not supported
+M3,B2,wash,1,5,not supported
+M3,B2,all,1,5,not supported
+M3,B3,wash,3,5,mixed
+M3,B3,all,3,5,mixed
+M4,B1,wash,0,5,not supported
+M4,B1,all,0,5,not supported
+M4,B2,wash,2,5,mixed
+M4,B2,all,2,5,mixed
+M4,B3,wash,3,5,mixed
+M4,B3,all,3,5,mixed

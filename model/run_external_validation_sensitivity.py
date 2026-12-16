@@ -1,8 +1,7 @@
 # Author: Ketney Otto
 """Post-hoc sensitivity analyses of the industrial temporal validation.
 
-Written AFTER the protocol freeze and after the frozen verdicts were known (data/external_validation/PROTOCOL_ADDENDA.md,
-Addendum 2). They do not replace the frozen verdicts of `run_external_validation.py`; they show how far those verdicts depend on
+Written AFTER the protocol freeze and after the frozen verdicts were known. They do not replace the frozen verdicts of `run_external_validation.py`; they show how far those verdicts depend on
 (a) the digitisation noise of the Xu et al. series, (b) the decision thresholds, (c) the mapping of Mielcarek's departments to
 model areas and (d) the reading of the Wusiman error bars. Nothing is recalibrated.
 
