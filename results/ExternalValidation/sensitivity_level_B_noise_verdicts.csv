@@ -1,0 +1,17 @@
+config,noise_sd_mgL,implied_tau_h,verdict_config,implied_tau_without_acf1_h,verdict_config_without_acf1
+B1,0.0,240,inconclusive,240,inconclusive
+B1,20.0,240,inconclusive,240,inconclusive
+B1,26.94,240,inconclusive,240,inconclusive
+B1,53.88,none,not supported,none,not supported
+B2,0.0,240,inconclusive,240,inconclusive
+B2,20.0,240,inconclusive,240,inconclusive
+B2,26.94,240,inconclusive,240,inconclusive
+B2,53.88,none,not supported,240,inconclusive
+B3,0.0,72;120,supported,72;120,supported
+B3,20.0,72;120,supported,120,supported
+B3,26.94,72;120,supported,120;240,supported
+B3,53.88,none,not supported,120;240,supported
+headline,0.0,,inconclusive,,inconclusive
+headline,20.0,,inconclusive,,inconclusive
+headline,26.94,,inconclusive,,inconclusive
+headline,53.88,,not supported,,inconclusive

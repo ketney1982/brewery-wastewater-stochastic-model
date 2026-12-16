@@ -1,0 +1,4 @@
+reading,implied_day_to_day_CV_of_hourly_flow,model_B1,model_B2,consistent_B1,consistent_B2,weekend_day_mean_minus_one_sd_m3d
+half-width = 1 SD of the daily values (frozen),0.6294091249338511,0.58-0.80,0.47-0.95,True,True,-3.9;-1.4
+half-width = 95% CI of the mean,3.6614123295037255,0.58-0.80,0.47-0.95,False,False,-29.6;-18.5
+half-width = 1 SE of the mean,7.176368165827302,0.58-0.80,0.47-0.95,False,False,-69.5;-45.1

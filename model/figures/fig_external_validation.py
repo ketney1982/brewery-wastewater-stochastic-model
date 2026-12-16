@@ -116,7 +116,10 @@ def figS6(repo, out_png):
     ax.axhline(xu.COD_mg_L.mean(), color=OBS, lw=0.8, ls=":")
     ax.set_xlabel("Hour of the plotted window"); ax.set_ylabel("Inlet COD (mg L$^{-1}$)"); ax.set_xlim(0, 300)
     ax.legend(fontsize=7.4, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.0))
-    ax.text(0.01, 0.04, "assumed digitisation uncertainty: 20 mg L$^{-1}$ (SD); dotted line: mean", transform=ax.transAxes, fontsize=7.4)
+    err = pd.read_csv(os.path.join(d, "xu2022_fig5a_digitisation_error.csv"))        # marker vs column estimate in 62 bins
+    sd_dig = float((err.column_mg_L - err.marker_mg_L).std(ddof=1))
+    ax.text(0.01, 0.04, "digitisation error (marker vs column estimate, 62 bins): SD %.1f mg L$^{-1}$; dotted line: mean" % sd_dig,
+            transform=ax.transAxes, fontsize=7.4)
     ax = fig.add_subplot(gs[1, 0])
     x = np.arange(len(wa))
     ax.vlines(x, wa.errbar_low_m3_per_d, wa.errbar_high_m3_per_d, color=GREY, lw=1.2)

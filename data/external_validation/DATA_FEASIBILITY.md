@@ -11,7 +11,7 @@ excluded candidates: `data/excluded_records.csv`.
 | Xu et al. (2022), Fig. 5a | 300 hourly inlet COD values of a brewery treatment station (720 collected) | digitised raster (62 markers + 238 column estimates; calibration residual ≤ 1.5 mg/L; assumed noise 20 mg/L) | hourly | level B | no flow; equalisation unknown; 300 of 720 hours plotted; data availability "not applicable" |
 | Mielcarek et al. (2013), Table 1 | COD mean, SD, min, max of five production departments of an 800,000 hL/yr plant | original | campaign statistics | level D | no volumes; malt house outside the model boundary; sampling scheme not stated |
 | Hubert et al. (2015), Table 2 | GEV fits of COD of bottle-washer, case-washer and vacuum-pump effluent | original (verified on the page image) | event samples | level D (D3) | sample-weighted mixture (n = 45, 14, 51); packaging events only; the three quantiles share one model interval |
-| UNEP/UNIDO Audit and Reduction Manual (1991) | daily aggregates of a brewery case study | secondary (OCR, not verified on page images) | daily | context only | no sub-daily data |
+| UNEP/UNIDO Audit and Reduction Manual (1991) | daily aggregates of a brewery case study | secondary (values checked on the page images, PDF p. 47) | daily | context only | no sub-daily data |
 | Zenodo 14967871 (ULTIMATE D1.4) | mixed brewery and food-industry wastewater after equalisation | figures only | not tabulated | excluded | not separable by source |
 
 ## Level classification

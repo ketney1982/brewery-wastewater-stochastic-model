@@ -11,21 +11,28 @@ A,99% interval (A5 unchanged),"headline (less favourable of B1, B2)",,,not suppo
 A,"weekend ratio included (6 statistics, 70/40 shares)",B1,1,6,not supported,
 A,"weekend ratio included (6 statistics, 70/40 shares)",B2,2,6,not supported,
 A,"weekend ratio included (6 statistics, 70/40 shares)","headline (less favourable of B1, B2)",,,not supported,
+A,"leave-one-out (best of five drops, 70/40 shares)",B1,0,4,not supported,
+A,"leave-one-out (best of five drops, 70/40 shares)",B2,1,4,not supported,
+A,"leave-one-out (best of five drops, 70/40 shares)","headline (less favourable of B1, B2)",,,not supported,
 A,"leave-one-out (worst of five drops, 70/40 shares)",B1,0,4,not supported,
 A,"leave-one-out (worst of five drops, 70/40 shares)",B2,1,4,not supported,
 A,"leave-one-out (worst of five drops, 70/40 shares)","headline (less favourable of B1, B2)",,,not supported,
-B,"frozen (CV, ACF1, ACF24, P99/mean; supported if tau<=120 h)",B1,1,8,inconclusive,implied tau (h): 240
-B,"frozen (CV, ACF1, ACF24, P99/mean; supported if tau<=120 h)",B2,1,8,inconclusive,implied tau (h): 240
-B,"frozen (CV, ACF1, ACF24, P99/mean; supported if tau<=120 h)",B3,2,8,supported,implied tau (h): 72;120
-B,"frozen (CV, ACF1, ACF24, P99/mean; supported if tau<=120 h)",headline (supported only if all three),,,inconclusive,
-B,99% interval,B1,1,8,inconclusive,implied tau (h): 240
-B,99% interval,B2,2,8,supported,implied tau (h): 120;240
-B,99% interval,B3,3,8,supported,implied tau (h): 72;120;240
-B,99% interval,headline (supported only if all three),,,inconclusive,
-B,without P99/mean,B1,1,8,inconclusive,implied tau (h): 240
-B,without P99/mean,B2,1,8,inconclusive,implied tau (h): 240
-B,without P99/mean,B3,2,8,supported,implied tau (h): 72;120
-B,without P99/mean,headline (supported only if all three),,,inconclusive,
+B,"frozen (CV, ACF1, ACF24; supported if tau<=120 h)",B1,1,8,inconclusive,implied tau (h): 240
+B,"frozen (CV, ACF1, ACF24; supported if tau<=120 h)",B2,1,8,inconclusive,implied tau (h): 240
+B,"frozen (CV, ACF1, ACF24; supported if tau<=120 h)",B3,2,8,supported,implied tau (h): 72;120
+B,"frozen (CV, ACF1, ACF24; supported if tau<=120 h)",headline (supported only if all three),,,inconclusive,
+B,"99% interval (CV, ACF1, ACF24, P99/mean)",B1,1,8,inconclusive,implied tau (h): 240
+B,"99% interval (CV, ACF1, ACF24, P99/mean)",B2,2,8,supported,implied tau (h): 120;240
+B,"99% interval (CV, ACF1, ACF24, P99/mean)",B3,3,8,supported,implied tau (h): 72;120;240
+B,"99% interval (CV, ACF1, ACF24, P99/mean)",headline (supported only if all three),,,inconclusive,
+B,with P99/mean (four statistics),B1,1,8,inconclusive,implied tau (h): 240
+B,with P99/mean (four statistics),B2,1,8,inconclusive,implied tau (h): 240
+B,with P99/mean (four statistics),B3,2,8,supported,implied tau (h): 72;120
+B,with P99/mean (four statistics),headline (supported only if all three),,,inconclusive,
+B,"without ACF1 (CV, ACF24, P99/mean)",B1,1,8,inconclusive,implied tau (h): 240
+B,"without ACF1 (CV, ACF24, P99/mean)",B2,1,8,inconclusive,implied tau (h): 240
+B,"without ACF1 (CV, ACF24, P99/mean)",B3,2,8,supported,implied tau (h): 72;120
+B,"without ACF1 (CV, ACF24, P99/mean)",headline (supported only if all three),,,inconclusive,
 B,CV and ACF1 only,B1,1,8,inconclusive,implied tau (h): 240
 B,CV and ACF1 only,B2,1,8,inconclusive,implied tau (h): 240
 B,CV and ACF1 only,B3,2,8,supported,implied tau (h): 72;120
@@ -55,6 +62,9 @@ D,departmental means only (4),B3,1,4,not supported,
 D,Hubert quantiles as one comparison (5),B1,2,5,mixed,
 D,Hubert quantiles as one comparison (5),B2,2,5,mixed,
 D,Hubert quantiles as one comparison (5),B3,2,5,mixed,
+D,leave-one-out (best of seven drops),B1,3,7,mixed,
+D,leave-one-out (best of seven drops),B2,3,7,mixed,
+D,leave-one-out (best of seven drops),B3,3,7,mixed,
 D,leave-one-out (worst of seven drops),B1,3,7,not supported,
 D,leave-one-out (worst of seven drops),B2,3,7,not supported,
 D,leave-one-out (worst of seven drops),B3,3,7,not supported,

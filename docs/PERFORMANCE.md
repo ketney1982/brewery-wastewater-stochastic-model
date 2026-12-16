@@ -90,8 +90,8 @@ of this machine. Projected for a full rerun of the main experiment (120 000 traj
   same behaviour against the stored files (480 values checked: 64 % bit-identical, maximum 1.05e-15), so the difference comes from the
   build that wrote the stored files (CPU/NumPy summation order), not from the optimisation.
 * `model/tests/test_performance.py` (13 tests) repeats these checks (golden values from the original code at 1e-12 relative, serial
-  against parallel, worker count, completeness and duplicates, resume, corrupt block, cache key). Suite: 159 tests pass
-  (126 existing + 33 new); without Numba 157 pass and the 2 Numba-specific tests are skipped.
+  against parallel, worker count, completeness and duplicates, resume, corrupt block, cache key). Suite: 167 tests pass
+  (126 existing + 41 new); without Numba 165 pass and the 2 Numba-specific tests are skipped.
 
 ## 5. Incremental computation
 
