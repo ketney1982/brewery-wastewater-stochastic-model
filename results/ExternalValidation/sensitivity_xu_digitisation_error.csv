@@ -1,0 +1,7 @@
+quantity,value
+n_bins_with_detected_marker,62.0
+mean_difference_mg_L,3.3168714779648867
+sd_difference_mg_L,26.942177666436976
+mean_absolute_difference_mg_L,19.91642094861409
+max_absolute_difference_mg_L,94.49793784403118
+assumed_sd_in_frozen_protocol_mg_L,20.0
