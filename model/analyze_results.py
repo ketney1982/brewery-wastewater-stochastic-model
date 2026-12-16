@@ -177,7 +177,7 @@ def main():
     for c in ["B1", "B2", "B3"]:
         g0 = df[(df.config == c) & (df.scenario == "S0")]
         g9 = df[(df.config == c) & (df.scenario == "S9")]
-        for Kp in [25, 50, 100, 200, 400, 600, 800, 1000]:
+        for Kp in [kk for kk in [25, 50, 100, 200, 400, 600, 800, 1000, 1500, 2000] if kk <= g0.k.nunique()]:
             a = g0[g0.k < Kp]; b = g9[g9.k < Kp]
             dd = b.set_index(["k", "r"])["TPAF15"] - a.set_index(["k", "r"])["TPAF15"]
             ddf = dd.rename("dTPAF").reset_index()

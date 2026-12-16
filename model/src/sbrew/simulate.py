@@ -53,19 +53,21 @@ def build_events(config, th, seed, structure, sp, horizon_h):
     st = STRUCTURES[structure]
     ev = generate(cfg, th, seed, _PAR, horizon_h, resources=bool(st.get("resources")))
     if st.get("extra"):
-        ev = add_unrepresented(ev, sp["extra_cod_factor"], sp["extra_intermittent"], cfg)
+        ev = add_unrepresented(ev, sp["extra_cod_factor"], sp["extra_intermittent"], cfg,
+                               conc_gL=float(sp.get("extra_conc_gL", 0.0)))
     return ev
 
 
 @lru_cache(maxsize=None)
-def nominal_design(config: str, structure: str = "M0", dt_min: float = 15.0, n_real: int = 5) -> dict:
+def nominal_design(config: str, structure: str = "M0", dt_min: float = 15.0, n_real: int = 5,
+                   extra_conc_gL: float = 0.0) -> dict:
     """Design values fixed before simulation (audit C03, C04): nominal parameters, mid-range structural
     parameters, n_real realisations with dedicated seeds; S0 only."""
     sim = _PAR["simulation"]
     dt = dt_min / 60.0
     horizon_h = 24.0 * (sim["warmup_d"] + sim["horizon_d"])
     n_bins = int(round(horizon_h / dt)); w0 = int(round(24.0 * sim["warmup_d"] / dt))
-    th = nominal(_PAR); sp = struct_mid(structure)
+    th = nominal(_PAR); sp = struct_mid(structure); sp["extra_conc_gL"] = float(extra_conc_gL)
     q, qh, lrate = [], [], []
     for r in range(n_real):
         ev = build_events(config, th, np.random.SeedSequence([20261215, 99, {"B1": 1, "B2": 2, "B3": 3}[config], r]),
@@ -133,7 +135,7 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
     per_day = int(round(24.0 / dt))
     sp = sp or struct_mid(structure)
     ev = build_events(config, th, seed, structure, sp, horizon_h)
-    design = nominal_design(config, structure, dtm)
+    design = nominal_design(config, structure, dtm, extra_conc_gL=float(sp.get("extra_conc_gL", 0.0)))
     t_lo, t_hi = 24.0 * sim["warmup_d"], horizon_h
     tr = ev.transfers
     inb = (tr[:, 0] >= t_lo) & (tr[:, 0] < t_hi) if len(tr) else np.zeros(0, bool)   # batches packaged inside the window

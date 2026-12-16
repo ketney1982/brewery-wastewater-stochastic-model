@@ -38,6 +38,9 @@ if __name__ == "__main__":
     ap.add_argument("--eq_residence", type=float, default=None)
     ap.add_argument("--scenarios", nargs="+", default=None)
     ap.add_argument("--structure", default="M0")
+    ap.add_argument("--extra_conc", type=float, default=0.0,
+                    help="structures with unrepresented COD (M1, M4): concentration (g/L) of the water that the omitted "
+                         "sources carry with their COD; 0 (default) = no associated volume, as in the reference definition of M1")
     a = ap.parse_args()
     out = ROOT / "results" / "Raw_Simulation"
     out.mkdir(parents=True, exist_ok=True)
@@ -51,7 +54,8 @@ if __name__ == "__main__":
         t = time.time()
         df, surf = monte_carlo.run_design(c, a.K, a.R, base=a.base, scenarios=a.scenarios, prior=a.prior,
                                           dependence=a.dependence, processes=a.processes, dt_min=a.dt,
-                                          opt_over=opt or None, mass_profile=a.mass_profile, structure=a.structure)
+                                          opt_over=opt or None, mass_profile=a.mass_profile, structure=a.structure,
+                                          extra_conc_gL=a.extra_conc)
         df.to_parquet(out / f"mc_{a.tag}_{c}.parquet", index=False)
         surf.to_parquet(out / f"surface_{a.tag}_{c}.parquet", index=False)
         meta["timings"][c] = round(time.time() - t, 1)

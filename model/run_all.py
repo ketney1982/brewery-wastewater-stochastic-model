@@ -1,8 +1,10 @@
 # Author: Ketney Otto
 """Reproduce the full study (tests -> main Monte Carlo -> structural family -> robustness -> attribution ->
 sensitivity -> flow peaks -> benchmark -> statistics -> CSV export of the Parquet results).
-Approximate cost on 2 CPU cores: main MC ~45 min, structural family ~20 min, robustness ~15 min, sensitivity
-~10 min, other steps < 5 min; the worker count is set with the environment variable SBREW_PROCESSES (default 2).
+Measured cost with SBREW_PROCESSES=14 on a 16-thread workstation: main Monte Carlo (K = 2000, R = 20, three configurations) 67 min; each run of the structural family
+or of the unrepresented-load variants (K = 200, R = 10) 3.5-4.2 min; each robustness case (K = 100, R = 10) 1.4-3.5 min; benchmark and statistical steps a few minutes in total;
+CSV export about 15 min (see `timings` in results/Raw_Simulation/mc_*_metadata.json). The worker count is set with the environment variable SBREW_PROCESSES (default 2);
+the compute-bound steps scale roughly with it (not measured with 2 processes).
 Usage: python model/run_all.py [--quick | --export-only]
   --quick        K=20, R=5 smoke reproduction (tag 'quick'; statistics use tag 'main' and are not regenerated)
   --export-only  only convert the Parquet results in results/ to the CSV files of the repository
@@ -63,7 +65,7 @@ if __name__ == "__main__":
         run([py, "model/run_simulation.py", "--K", "20", "--R", "5", "--tag", "quick"])
         print("quick reproduction finished (statistics use tag 'main' and are not regenerated)")
         sys.exit(0)
-    run([py, "model/run_simulation.py", "--K", "1000", "--R", "20", "--tag", "main"])
+    run([py, "model/run_simulation.py", "--K", "2000", "--R", "20", "--tag", "main"])
     run(["bash", "model/run_structural.sh"])
     run(["bash", "model/run_robustness.sh"])
     run([py, "model/run_attribution.py"])
@@ -74,4 +76,7 @@ if __name__ == "__main__":
     run([py, "model/analyze_results.py"])
     run([py, "model/analyze_robustness.py"])
     run([py, "model/analyze_structural.py"])
+    run([py, "model/analyze_integrated.py"])
+    run([py, "model/analyze_classD.py"])
+    run([py, "model/analyze_m1volume.py"])
     export_csv()

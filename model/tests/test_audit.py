@@ -380,3 +380,40 @@ def test_window_edge_inventories_reconcile_with_the_end_of_horizon_inventory(cfg
     tracked_win = [i for i in win_tr if i in tracked]
     assert g_out == pytest.approx(b * (ev.Vp[win_tr].sum() - ev.Vp[tracked_win].sum()), rel=1e-9, abs=1e-9)
     assert g_out <= b * ev.Vp[win_tr].sum() + 1e-9
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+@pytest.mark.parametrize("scen", ["S0", "S3", "S4", "S6", "S10", "S11"])
+@pytest.mark.parametrize("conc", [5.0, 20.0])
+def test_water_of_unrepresented_sources_is_additional_fresh_water_and_untouched_by_scenarios(cfg, scen, conc):
+    """Variant of M1 with associated volume: each kg of unrepresented COD is released with 1/conc m3 of water at the same
+    time as its mass; the mass and timing are those of M1, the water is additional fresh water, and no scenario changes it."""
+    th = params.nominal()
+    sp = dict(extra_cod_factor=1.2, extra_intermittent=0.5, atten_tau_h=0.0)
+    ev0 = simulate.build_events(cfg, th, np.random.SeedSequence([25]), "M1", dict(sp), H)      # a SeedSequence is stateful: one per call
+    ev1 = simulate.build_events(cfg, th, np.random.SeedSequence([25]), "M1", dict(sp, extra_conc_gL=conc), H)
+    assert ev0.Vu.sum() == 0.0
+    assert np.array_equal(ev0.M, ev1.M) and np.array_equal(ev0.t0, ev1.t0) and np.array_equal(ev0.dur, ev1.dur)
+    assert ev1.Vu.sum() * 0.1 == pytest.approx(ev1.Mu.sum() / conc, rel=1e-12)            # m3 = kg / (g/L)
+    assert np.all(ev1.Vu * 0.1 == pytest.approx(ev1.Mu / conc, rel=1e-12, abs=1e-12))     # event by event
+    d0 = apply(ev0, SC[scen], dict(SC["options"])); d1 = apply(ev1, SC[scen], dict(SC["options"]))
+    assert np.array_equal(d0.M, d1.M) and np.array_equal(d0.dur, d1.dur)
+    assert np.allclose(d1.V - d0.V, ev1.Vu * 0.1, rtol=0, atol=1e-12)                      # only the associated water is added
+    assert d1.fresh_events_m3 - d0.fresh_events_m3 == pytest.approx(ev1.Vu.sum() * 0.1, rel=1e-12)
+    assert np.allclose(d1.Vw_m3 - d0.Vw_m3, ev1.Vu * 0.1, rtol=0, atol=1e-12)              # water balance of the events closes
+
+
+def test_associated_water_dilutes_but_does_not_change_the_unrepresented_load_in_a_run():
+    """End to end: SCL is that of M1, SFWC and SWWG rise, FWCOD falls, the design values (thresholds, tanks) follow the structure."""
+    th = params.nominal()
+    sp = dict(extra_cod_factor=1.0, extra_intermittent=0.6, atten_tau_h=0.0)
+    a = simulate.run("B2", th, np.random.SeedSequence([26]), scenarios=["S0", "S6"], structure="M1", sp=dict(sp))
+    b = simulate.run("B2", th, np.random.SeedSequence([26]), scenarios=["S0", "S6"], structure="M1", sp=dict(sp, extra_conc_gL=10.0))
+    for s in ("S0", "S6"):
+        assert b[s]["SCL"] == pytest.approx(a[s]["SCL"], rel=1e-12)
+        assert b[s]["SFWC"] > a[s]["SFWC"] and b[s]["SWWG"] > a[s]["SWWG"] and b[s]["FWCOD"] < a[s]["FWCOD"]
+    da = simulate.nominal_design("B2", "M1"); db = simulate.nominal_design("B2", "M1", extra_conc_gL=10.0)
+    assert db["L_kgh"] == pytest.approx(da["L_kgh"], rel=1e-12) and db["Q_m3h"] > da["Q_m3h"]
+    # the water added in the analysis window is the unrepresented mass of the window divided by the concentration (m3 = kg / (g/L))
+    mu_win = a["S0"]["COD_share_unrepresented"] * a["S0"]["gen_COD_kg"]
+    assert b["S0"]["gen_V_m3"] - a["S0"]["gen_V_m3"] == pytest.approx(mu_win / 10.0, rel=1e-9)

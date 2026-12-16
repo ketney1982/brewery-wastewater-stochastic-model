@@ -34,7 +34,7 @@ class Discharge:
     Vw_m3: np.ndarray        # water component to the sewer per event (m3)
     beer_gain_hL: np.ndarray  # additional packaged beer per packaged batch (rows of EventTable.transfers)
     Mu: np.ndarray           # kg COD of unrepresented origin contained in M, per event
-    Vf_m3: np.ndarray        # fresh water per event (m3); differs from Vw_m3 only under CIP reuse
+    Vf_m3: np.ndarray        # fresh water per event (m3); differs from Vw_m3 only under CIP reuse and by the water of unrepresented sources
     recovered_ev_m3: np.ndarray  # reused CIP water per event (m3)
     cip_inventory: tuple     # (m3, kg COD) in the CIP rinse stores once every cleaning has finished (incl. rinses still in process)
     stored_ev_m3: np.ndarray     # final-rinse water diverted to the store by each cleaning (m3); available when it ends
@@ -59,7 +59,8 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
         if beta > 0:
             M[cip] *= (1.0 - beta * r)
             Vp[cip] *= (1.0 - beta * r)
-    Vf = Vw.copy()                       # fresh water per event (reuse below lowers it at a different event than the drain)
+    Vu = ev.Vu                           # water of the unrepresented sources (variant of M1 with associated volume; zero otherwise)
+    Vf = Vw.copy() + Vu                  # fresh water per event (reuse below lowers it at a different event than the drain)
     rho = float(sc.get("cip_reuse", 0.0))
     recovered_ev = np.zeros(n)
     stored_ev = np.zeros(n); stored_m_ev = np.zeros(n); back_ev = np.zeros(n)
@@ -144,8 +145,8 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
         np.add.at(Vw, ipk, extra_w)
         np.add.at(Vf, ipk, extra_w)
     hl2m3 = 0.1
-    return Discharge(ev.t0, dur, (Vw + Vp) * hl2m3, M + ev.Mu, typ, float(Vf.sum() * hl2m3),
-                     float(recovered_ev.sum() * hl2m3), seg, Vw * hl2m3, gain, ev.Mu, Vf * hl2m3,
+    return Discharge(ev.t0, dur, (Vw + Vp + Vu) * hl2m3, M + ev.Mu, typ, float(Vf.sum() * hl2m3),
+                     float(recovered_ev.sum() * hl2m3), seg, (Vw + Vu) * hl2m3, gain, ev.Mu, Vf * hl2m3,
                      recovered_ev * hl2m3, inv_end, stored_ev * hl2m3, stored_m_ev, back_ev)
 
 

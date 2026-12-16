@@ -70,11 +70,14 @@ def structural_draws(config: str, K: int, base: int) -> list[dict]:
 def _task(a):
     """All R inner realisations of one epistemic draw k (needed for the family-B threshold)."""
     config, k, R, th, base, scen, kw, sp = a
+    kw = dict(kw)
+    conc = float(kw.pop("extra_conc_gL", 0.0))          # water carried by the unrepresented sources (variant of M1)
     structure = kw.get("structure", "M0")
     st = simulate.STRUCTURES[structure]
     sp_use = dict(extra_cod_factor=sp["extra_cod_factor"] if st.get("extra") else 0.0,
                   extra_intermittent=sp["extra_intermittent"],
-                  atten_tau_h=sp["atten_tau_h"] if st.get("atten") else 0.0)
+                  atten_tau_h=sp["atten_tau_h"] if st.get("atten") else 0.0,
+                  extra_conc_gL=conc if st.get("extra") else 0.0)
     kbc = (kw.get("opt_over") or {}).get("kappa_bc") or simulate._SC["options"].get("kappa_bc", [2.0])
     runs = []
     for r in range(R):
@@ -110,7 +113,8 @@ def run_design(config: str, K: int, R: int, base: int = 20261215, scenarios: Ite
     processes = n_processes() if processes is None else processes
     thetas, _ = outer_draws(config, K, base, prior, dependence)
     sps = structural_draws(config, K, base)
-    simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0)   # computed once before forking
+    simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0,
+                            extra_conc_gL=float(kw.get("extra_conc_gL", 0.0)) if simulate.STRUCTURES[kw.get("structure", "M0")].get("extra") else 0.0)   # computed once before forking
     tasks = [(config, k, R, thetas[k], base, scenarios, kw, sps[k]) for k in range(K)]
     if processes > 1:
         with mp_context().Pool(processes) as pool:
