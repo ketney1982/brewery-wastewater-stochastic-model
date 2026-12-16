@@ -1,0 +1,7 @@
+level,config,stream,n_consistent,n_tested,verdict
+A,B1,wash,0,5,not supported
+A,B1,all,0,5,not supported
+A,B2,wash,1,5,not supported
+A,B2,all,1,5,not supported
+A,B3,wash,2,5,mixed
+A,B3,all,2,5,mixed

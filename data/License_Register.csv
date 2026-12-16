@@ -1,7 +1,7 @@
 source_id,license,redistribution_in_deposit,what_is_used,notes
 PETE2022,CC BY 4.0,numbers only (attribution),annual water and wastewater ratios; grain water,full article not redistributed (not needed)
 NYDR2025,CC BY 4.0,numbers only (attribution),annual water use,
-WUSI2021,author copyright (thesis),numbers only (facts with location),COD statistics; weekday flows; qualitative diurnal statement,thesis not redistributed
+WUSI2021,author copyright (thesis),numbers only (facts with location),COD statistics; weekday flows; qualitative diurnal statement; hourly weekday flow profile (vector figure) for external validation level A,thesis not redistributed
 SHUM2024,CC BY-NC-ND 4.0,numbers only (attribution; no derivative of the article),COD statistics,no tables reproduced
 KHUM2022,CC BY 4.0,numbers only,COD statistics,
 LUKA2024,CC BY 4.0,numbers only,yeast slurry; dry matter; COD of dry weight,
@@ -10,4 +10,6 @@ OLAJ2020,publisher copyright,numbers only (facts with location),water by departm
 BA2017,publisher copyright,numbers only (facts with location),water shares; CIP volumes; effluent ranges,
 JAIY2016,CC BY 4.0,numbers only,COD and effluent ranges,
 EU2019,EU reuse (Decision 2011/833/EU),numbers only,BAT indicative level; BAT 7/11/19,
-HUBE2015,publisher copyright,not used numerically in model,context (order of magnitude),
+HUBE2015,publisher copyright,numbers only (facts with location),context (order of magnitude); GEV parameters of washing-line COD (Table 2) for external validation level D,
+XU2022,CC BY 4.0 (MDPI Mathematics),digitised numbers only (attribution); figure not redistributed,"hourly inlet COD (Fig. 5a, 300 values digitised) for external validation level B",Data Availability of the article: not applicable
+MIEL2013,publisher copyright,numbers only (facts with location),"COD mean, SD, min, max by production department (Table 1) for external validation level D",malt house not used (outside the model boundary)

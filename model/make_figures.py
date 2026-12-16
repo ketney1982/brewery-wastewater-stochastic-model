@@ -1,7 +1,7 @@
 # Author: Ketney Otto
 """Regenerate the representative trajectories and the figures of the study from the code and the results.
 
-Usage: python model/make_figures.py [--out DIR] [--only fig2 fig3 fig4 fig5 fig6 figS2 figS3 figS4 figS5]
+Usage: python model/make_figures.py [--out DIR] [--only fig2 fig3 fig4 fig5 fig6 fig7 figS2 figS3 figS4 figS5 figS6]
        python model/make_figures.py --representative      # re-run the representative trajectories first
 
 * `representative()` re-runs the representative trajectory of every configuration (nominal parameters, seed
@@ -55,6 +55,8 @@ FIGURES = {
     "fig4": ("fig_benchmark_decoupling", "fig4", "Figure4_decoupling.png"),
     "fig5": ("fig_exceedance_structure", "fig5", "Figure5_exceedance_masking.png"),
     "fig6": ("fig_exceedance_structure", "fig6", "Figure6_structural_uncertainty.png"),
+    "fig7": ("fig_external_validation", "fig7", "Figure7_industrial_temporal_validation.png"),
+    "figS6": ("fig_external_validation", "figS6", "FigureS6_observed_series.png"),
     "figS2": ("fig_dynamics", "figS2", "FigureS2_discrete_events.png"),
     "figS3": ("fig_supplementary", "figS3", "FigureS3_scenario_performance.png"),
     "figS4": ("fig_supplementary", "figS4", "FigureS4_sensitivity.png"),

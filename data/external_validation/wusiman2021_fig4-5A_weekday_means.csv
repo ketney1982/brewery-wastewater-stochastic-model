@@ -1,0 +1,8 @@
+weekday,printed_label_m3_per_d,recovered_from_vector_m3_per_d,errbar_low_m3_per_d,errbar_high_m3_per_d
+Monday,45.46,45.505,27.393,63.489
+Tuesday,51.49,51.472,34.747,68.198
+Wednesday,48.04,48.053,30.087,65.939
+Thursday,44.51,44.514,33.376,55.613
+Friday,39.33,39.277,31.808,46.808
+Saturday,12.09,12.099,-3.918,28.095
+Sunday,9.23,9.228,-1.417,19.874

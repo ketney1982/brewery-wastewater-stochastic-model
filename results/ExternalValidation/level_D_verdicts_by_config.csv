@@ -1,0 +1,4 @@
+level,config,n_consistent,n_tested,verdict
+D,B1,3,7,mixed
+D,B2,3,7,mixed
+D,B3,3,7,mixed

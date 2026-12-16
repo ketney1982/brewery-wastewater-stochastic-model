@@ -141,9 +141,17 @@ class EventTable:
         return len(self.typ)
 
 
+_LOGN_CACHE: dict = {}
+
+
 def _lognorm(rng: np.random.Generator, cv: float, size=None):
-    s2 = np.log(1.0 + cv * cv)
-    return rng.lognormal(-0.5 * s2, np.sqrt(s2), size)
+    """Mean-1 lognormal multiplier with coefficient of variation cv. The two parameters depend on cv only and are
+    computed once per cv with the same NumPy expressions as before (bit-identical draws)."""
+    p = _LOGN_CACHE.get(cv)
+    if p is None:
+        s2 = np.log(1.0 + cv * cv)
+        p = _LOGN_CACHE[cv] = (-0.5 * s2, np.sqrt(s2))
+    return rng.lognormal(p[0], p[1], size)
 
 
 def _truncnorm(rng: np.random.Generator, mean: float, sd: float, lo: float) -> float:
@@ -168,15 +176,23 @@ def generate(cfg: dict, th: Dict[str, float], seed: int | np.random.SeedSequence
     dmin = al["durations_min"]
     dscale = float(th.get("dur_scale", 1.0))
 
+    # Duration draws: Generator.uniform(lo, hi) = lo + (hi - lo) * next_double, so blocks of doubles taken from the
+    # same private stream (`r_dur` is used for durations only) give exactly the same values with far less call
+    # overhead (verified bit-identical on 8e5 draws and on the full trajectory output, tests/test_performance.py).
+    _blk = [[], 0]
+
     def dur(rng, key):
         lo, hi = dmin[key]
-        return rng.uniform(lo, hi) / 60.0 * dscale
+        if _blk[1] >= len(_blk[0]):
+            _blk[0] = rng.random(1024).tolist(); _blk[1] = 0
+        u = _blk[0][_blk[1]]; _blk[1] += 1
+        return (lo + (hi - lo) * u) / 60.0 * dscale
 
-    ev = {k: [] for k in ["typ", "t0", "dur", "Vw", "Vp", "M", "ypool", "sl"]}
+    rows = []                                  # one tuple per event: (typ, t0, dur, Vw, Vp, M, ypool, sl)
+    add_row = rows.append
 
     def add(tp, t0, d, Vw, Vp, M, ypool=0.0, sl=0.0):
-        ev["typ"].append(T[tp]); ev["t0"].append(t0); ev["dur"].append(d)
-        ev["Vw"].append(Vw); ev["Vp"].append(Vp); ev["M"].append(M); ev["ypool"].append(ypool); ev["sl"].append(sl)
+        add_row((T[tp], t0, d, Vw, Vp, M, ypool, sl))
 
     Vb = float(cfg["brew_volume_hL"])
     cw, pw = cfg["cellar_window"], cfg["packaging_window"]
@@ -241,7 +257,7 @@ def generate(cfg: dict, th: Dict[str, float], seed: int | np.random.SeedSequence
                 drained / SLURRY_DENSITY / 100.0, drained * der.slurry_COD_per_kg,
                 ypool=drained * der.slurry_COD_per_kg, sl=drained / SLURRY_DENSITY / 100.0)
         vloss = th["transfer_loss"] * Vt * noise[2]
-        i_transfer = len(ev["typ"])
+        i_transfer = len(rows)
         add("transfer", t_tr, d_tr, al["push_water_frac"] * Vt * noise[3], vloss, vloss * 100.0 * der.C_beer / 1000.0)
         add("filt", t_tr, d_fi, th["filt_water"] * Vt * noise[4], 0.0, 0.0)
         film = th["cip_film"] * Vt
@@ -269,7 +285,7 @@ def generate(cfg: dict, th: Dict[str, float], seed: int | np.random.SeedSequence
         packaged = to_line - loss_p
         block_beer[ib] += to_line; block_loss[ib] += loss_p
         t_bb = defer(blocks[ib] + blk, cw) if not resources else cipset.book(blocks[ib] + blk, d_cb, cw)
-        i_bbt = len(ev["typ"])
+        i_bbt = len(rows)
         add("cip_bbt", t_bb, d_cb, th["cip_water_ratio"] * transferred * w_bbt,
             film_b, film_b * 100.0 * der.C_beer / 1000.0 * mnoise[1])
         lb["bbt_in"] += transferred
@@ -313,7 +329,7 @@ def generate(cfg: dict, th: Dict[str, float], seed: int | np.random.SeedSequence
         if block_beer[ib] <= 0:
             continue
         vp = block_loss[ib]
-        pack_event[ib] = len(ev["typ"])
+        pack_event[ib] = len(rows)
         add("packaging", t0, blk, th["pack_water"] * (block_beer[ib] - vp), vp, vp * 100.0 * der.C_beer / 1000.0)
     if len(transfers):
         transfers[:, 5] = [pack_event[int(b)] for b in transfers[:, 5]]
@@ -325,7 +341,8 @@ def generate(cfg: dict, th: Dict[str, float], seed: int | np.random.SeedSequence
         v = th["util_water"] * exp_week_pack / 7.0 * _lognorm(r_util, al["cv_daily_utility"])
         add("utility", dday * 24.0, 24.0, v, 0.0, v * 100.0 * th["util_COD_mgL"] / 1e6)
 
-    arr = {k2: np.asarray(v, dtype=float) for k2, v in ev.items()}
+    tab = np.asarray(rows, dtype=float).reshape(-1, 8)
+    arr = {k2: np.ascontiguousarray(tab[:, j]) for j, k2 in enumerate(["typ", "t0", "dur", "Vw", "Vp", "M", "ypool", "sl"])}
     # share of cellar operations that end after the end of the staffed window in which they started (audit R05)
     ops = np.isin(arr["typ"].astype(int), [T["yeast1"], T["yeast2"], T["transfer"], T["cip_ferm"], T["cip_bbt"]])
     beyond = [t0 + d > window_end(t0, cw) + 1e-9 for t0, d in zip(arr["t0"][ops], arr["dur"][ops])]

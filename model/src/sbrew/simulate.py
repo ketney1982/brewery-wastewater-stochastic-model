@@ -102,19 +102,24 @@ def held_daily_concentration(L, Q, dt, w0, per_day, tau_h=36.0):
 
 def masking_surface(L, dt, rate, kappas, per_day):
     """Share of days with an exceedance at the reference resolution dt that is not detected when the same
-    series is aggregated to coarser monitoring intervals (audit J.3)."""
+    series is aggregated to coarser monitoring intervals (audit J.3). The aggregation to each interval is done
+    once (not once per capacity); the result and the order of its keys are those of the original definition."""
     out = {}
     nd = len(L) // per_day
     Ld = L[: nd * per_day].reshape(nd, per_day)
-    for k in kappas:
-        ref = (Ld > k * rate * dt).any(axis=1)
+    ks = np.asarray(list(kappas), dtype=float)
+    ref = (Ld[None, :, :] > (ks * rate * dt)[:, None, None]).any(axis=2)          # (n_kappa, nd)
+    seen = {}
+    for h in SURF_DT_H:
+        m = int(round(h / dt))
+        if m < 1 or per_day % m:
+            continue
+        agg = Ld.reshape(nd, per_day // m, m).sum(axis=2)                       # aggregated once per interval
+        seen[h] = (agg[None, :, :] > (ks * rate * h)[:, None, None]).any(axis=2)
+    for i, k in enumerate(kappas):
         for h in SURF_DT_H:
-            m = int(round(h / dt))
-            if m < 1 or per_day % m:
-                continue
-            agg = Ld.reshape(nd, per_day // m, m).sum(axis=2)
-            seen = (agg > k * rate * h).any(axis=1)
-            out[(k, h)] = float((ref & ~seen).mean())
+            if h in seen:
+                out[(k, h)] = float(np.count_nonzero(ref[i] & ~seen[h][i]) / nd)
     return out
 
 
@@ -189,6 +194,8 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
         fresh_m3 = float((d.Vf_m3 * w_v).sum()) + brew_liquor_hL * 0.1
         cs_lo = cip_stock_at(ev, d, t_lo); cs_hi = cip_stock_at(ev, d, t_hi)        # stores at the window edges (R03)
         bb = bbt_recovered_beer(ev, d, sc, t_lo, t_hi)                              # recovered beer at the window edges (R02)
+        Cinst = ind.conc_mgL(Lw, Qw)                 # instantaneous concentration (mg/L), computed once per scenario
+        tpaf_native = ind.tpaf(Lw, 1)
         res = dict(
             beer_hL=beer,
             SFWC=fresh_m3 * 10.0 / beer,
@@ -199,11 +206,11 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
             mean_Q_m3h=Qw.sum() / (len(Qw) * dt),
             mean_L_kgh=Lw.sum() / (len(Lw) * dt),
             POLR=float(Lw.max() / dt),
-            PCC=float(np.nanmax(ind.conc_mgL(Lw, Qw))),
-            P99C=float(np.nanpercentile(ind.conc_mgL(Lw, Qw), 99)),
-            TPAF15=ind.tpaf(Lw, int(round(0.25 / dt))) if dt <= 0.25 + 1e-9 else np.nan,
+            PCC=float(np.nanmax(Cinst)),
+            P99C=float(np.nanpercentile(Cinst, 99)),
+            TPAF15=(tpaf_native if int(round(0.25 / dt)) == 1 else ind.tpaf(Lw, int(round(0.25 / dt)))) if dt <= 0.25 + 1e-9 else np.nan,
             TPAF60=ind.tpaf(Lw, int(round(1.0 / dt))) if dt <= 1.0 + 1e-9 else np.nan,
-            TPAF_native=ind.tpaf(Lw, 1),
+            TPAF_native=tpaf_native,
             TPAF_day=ind.tpaf(Lw, per_day),
             P999L_over_mean=float(np.percentile(Lw, 99.9) / Lw.mean()),
             FPDI=float((Mrep_ev[ferm].sum() / Mev.sum()) / (Vev[ferm].sum() / Vev.sum())),
@@ -226,14 +233,14 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
             res[f"V_share_{a}"] = float(Vev[m].sum() / Vev.sum())
         if s == "S0":
             refA = dict(Lrate=res["mean_L_kgh"], Qrate=res["mean_Q_m3h"])
-        for k in kappas:                       # family A (per trajectory)
-            e = ind.exceedance(Lw, dt, k * refA["Lrate"], per_day)
+        eA = ind.exceedance_many(Lw, dt, [k * refA["Lrate"] for k in kappas], per_day)
+        for k, e in zip(kappas, eA):           # family A (per trajectory)
             for kk, v in e.items():
                 res[f"{kk}_k{k}"] = v
             qe = (Qw > k * refA["Qrate"] * dt)
             res[f"HCEP_day_k{k}"] = float(qe[: (len(qe) // per_day) * per_day].reshape(-1, per_day).any(axis=1).mean())
-        for k in kbc:                          # family C (fixed nominal design load)
-            e = ind.exceedance(Lw, dt, k * design["L_kgh"], per_day)
+        eC = ind.exceedance_many(Lw, dt, [k * design["L_kgh"] for k in kbc], per_day)
+        for k, e in zip(kbc, eC):              # family C (fixed nominal design load)
             for kk, v in e.items():
                 res[f"C_{kk}_k{k}"] = v
         if s in SURF_SCEN:
@@ -242,7 +249,7 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
         if return_L:
             res["_Lw"] = Lw
         # benchmark descriptors (S0 only is used)
-        C = ind.conc_mgL(Lw, Qw)
+        C = Cinst
         nd = len(Qw) // per_day
         Qd = Qw[: nd * per_day].reshape(nd, per_day).sum(axis=1)
         Ld = Lw[: nd * per_day].reshape(nd, per_day).sum(axis=1)

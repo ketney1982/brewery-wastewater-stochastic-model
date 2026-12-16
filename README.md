@@ -10,13 +10,16 @@ The model is a discrete-event simulation of three virtual breweries (B1 small, B
 |---|---|
 | `model/src/sbrew/` | Model package: parameters, event generator (fermenter queue, packaging synchronisation, resource booking), discharge profiles, mixed tank and linear reservoir, scenarios, indicators, simulation and Monte Carlo driver |
 | `model/config/` | `breweries.yaml` (B1–B3), `parameters.yaml` (epistemic priors, operational settings, structural ranges), `scenarios.yaml` (S0–S11, threshold families) |
-| `model/tests/` | 126 verification tests (pytest): balances, recovered-beer chain, unrepresented-COD separation, CIP reuse inventory and its time of availability, inventories at the limits of the analysis window, window weights, staffing windows and resource booking, reproducibility |
-| `model/*.py`, `model/*.sh` | Simulation, structural family and its variants with water-carrying unrepresented load (`run_structural.sh`), robustness cases, peak attribution, Morris screening, benchmarking, statistical analysis (including `analyze_classD.py`, `analyze_integrated.py` and `analyze_m1volume.py`) and the code for the figures of the article (`make_figures.py`) |
+| `model/tests/` | 159 verification tests (pytest; 157 plus 2 skipped without the optional Numba package): balances, recovered-beer chain, unrepresented-COD separation, CIP reuse inventory and its time of availability, inventories at the limits of the analysis window, window weights, staffing windows and resource booking, reproducibility; equivalence of the accelerated implementation with the reference implementation (`test_performance.py`, `golden_original_code.json`); metrics, protocol freeze and reproduction of the external validation (`test_external_validation.py`) |
+| `model/*.py`, `model/*.sh` | Simulation, structural family and its variants with water-carrying unrepresented load (`run_structural.sh`), robustness cases, peak attribution, Morris screening, benchmarking, statistical analysis (including `analyze_classD.py`, `analyze_integrated.py` and `analyze_m1volume.py`) the industrial temporal validation (`run_external_validation.py`) and the code for the figures of the article (`make_figures.py`) |
 | `data/` | Secondary data extracted from publications (`extracted_data.csv`), excluded candidate sources, data dictionary and licence register |
 | `results/Raw_Simulation/` | Trajectory-level results, one row per trajectory and scenario: main run `mc_main_<config>_<scenario>.csv.gz`; structural family `mc_struct_<M>_<config>.csv.gz`; robustness cases `mc_<case>_<config>.csv.gz`; masking surfaces `surface_<tag>_<config>.csv.gz`; run settings in `runs_metadata.csv` |
 | `results/Statistical/` | Summary statistics, paired differences, exceedance curves by threshold family, masking surface, decision robustness and dominance, variance decomposition, convergence, precision check, scenario rankings, peak attribution, robustness and structural comparisons, `classD_dependence.csv` and `classD_rank_stability.csv` (paired effects within terciles of each engineering-assumption parameter), `integrated_failure_modes.csv` (integrated scenarios by baseline excess), `m1_volume_*.csv` (structures M1 and M4 with water carried by the unrepresented sources) |
 | `results/Sensitivity/` | Morris screening results (summary and raw evaluations) |
 | `results/Benchmarking/` | Benchmark comparisons (main, supplementary and normative sets) for M0 and M1–M4 |
+| `results/ExternalValidation/` | Industrial temporal validation: per-statistic metrics with the 95% model interval, verdicts by level and configuration, implied residence times, reproduction check |
+| `data/external_validation/` | Frozen validation protocol (`VALIDATION_PROTOCOL.md`, `PROTOCOL_ADDENDA.md`, SHA-256 manifest `PROTOCOL_FREEZE.txt`), observed series recovered from vector or raster figures, `DATA_FEASIBILITY.md` |
+| `docs/` | `PERFORMANCE.md`: profile, optimisations, equivalence evidence and timings |
 
 The `.csv.gz` files are gzip-compressed CSV files. pandas reads them directly with `pd.read_csv(path)`.
 
@@ -30,6 +33,8 @@ pytest -q model/tests            # verification tests
 python model/run_all.py --quick  # smoke run (K = 20, R = 5)
 python model/run_all.py          # full study, tests to statistical tables and CSV export; about 2.5-3 h with SBREW_PROCESSES=14 (main experiment 67 min; see the docstring of run_all.py)
 python model/make_figures.py     # figures of the article from results/ (see the script for the list)
+python model/run_external_validation.py            # industrial temporal validation (regenerates 4,000 S0 trajectories per configuration, then evaluates; cached by a hash key)
+python model/make_figures.py --only fig7           # Figure 7 of the article (needs results/ExternalValidation/)
 ```
 
 The worker count is set with the environment variable `SBREW_PROCESSES` (default 2; the timings above were measured with 14 and not with 2 processes). `run_simulation.py` has its own default of K = 1000; the main experiment of the article is run with `--K 2000` by `run_all.py`.
@@ -46,6 +51,12 @@ The scripts write their trajectory-level output as Parquet files in `results/`. 
 ### Independent re-execution
 
 The code was run in a new virtual environment created from `requirements.txt` (Python 3.11.16). All 126 tests passed (59 s). The smoke run `run_all.py --quick` ran to completion. The reference design of the robustness experiments (`ref100`: K = 100, R = 10) was simulated again with 3 worker processes instead of 14 and its trajectory-level output was identical to the stored output in every value. The main experiment was not repeated. Dependencies that `requirements.txt` does not pin (pillow, contourpy, fonttools and others) were installed in the versions current on that day.
+
+## Third revision: industrial temporal validation and performance
+
+* **Industrial temporal validation** (`model/run_external_validation.py`, `model/src/sbrew/extval.py`, `results/ExternalValidation/`). Published hourly flow and COD series (Wusiman 2021, Xu et al. 2022) and departmental COD statistics (Mielcarek et al. 2013, Hubert et al. 2015) were compared with the baseline S0 **without recalibration**, according to a protocol frozen before any model statistic was computed (`data/external_validation/VALIDATION_PROTOCOL.md`, hashes in `PROTOCOL_FREEZE.txt`). Outcome: levels A (hydraulic) and B (COD dynamics) and D (fermentation contribution) are *partial*, with verdicts *not supported*, *inconclusive* and *mixed*; levels C (organic load of one plant) and E (sub-daily indicators) are *impossible* with the available data. Discordances are reported as such. The 12,000 regenerated S0 trajectories (every tenth Latin hypercube draw × 20 realisations, original seeds) reproduce the stored main run to a relative difference of 1.4e-15 (`results/ExternalValidation/reproduction_check.csv`).
+* **Performance** (`docs/PERFORMANCE.md`). A compiled mixed-tank kernel (optional Numba; `SBREW_NUMBA=0` disables it), vectorised exceedance counting and masking surface, cached log-normal parameters and block-generated random numbers raise the serial throughput by a factor of 2.1–2.3 (1.4 without Numba) and the all-core throughput by 1.7 (12 processes recommended); the speed-up target of 3–5 was **not** reached. Every result is identical to the reference implementation (exact `assert_frame_equal` on K = 30, R = 4 designs for 1, 2, 3 and 4 workers and after resuming from checkpoints). `run_design(..., checkpoint_dir=...)` and `run_simulation.py --checkpoint_dir DIR --chunk N` store hash-keyed chunks of finished draws and resume an interrupted run without recomputing them.
+* 159 verification tests (126 + 13 performance and equivalence + 20 external validation).
 
 ## Corrections relative to the first deposit (commit 6c58076)
 

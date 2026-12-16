@@ -26,3 +26,9 @@ mc_<tag>_<cfg>.parquet,WPDI; R_water; R_COD,-,decoupling index and paired relati
 mc_<tag>_<cfg>.parquet,stored_V_m3; stored_M_kg,m3; kg,net change of tank inventory over the window (S8/S9/S11)
 mc_<tag>_<cfg>.parquet,eq_overflow_m3; eq_overflow_kg,m3; kg,equalisation-tank overflow in the window
 mc_<tag>_<cfg>.parquet,CV_*; mean_*; weekend_weekday_Q; diurnal_Q_peak_mean,-,benchmark descriptors (S0)
+data/external_validation/*.csv,"weekday, printed_label_m3_per_d, recovered_from_vector_m3_per_d, errbar_*",m3/d,"Wusiman (2021) Fig. 4-5A: weekday mean flow as printed and as recovered from the vector drawing, with the error-bar limits"
+data/external_validation/*.csv,"hour, rel_*, errbar_*",-; m3/h,Wusiman (2021) Fig. 4-5B: mean weekday hourly flow profile (24 values) recovered from the vector drawing
+data/external_validation/xu2022_fig5a_inlet_COD_digitised.csv,"timestamp, COD_mg_L, method, markers_in_bin, column_extent_mg_L",h; mg/L,Xu et al. (2022) Fig. 5a digitised hourly inlet COD; method = marker detection or column-based estimate
+results/ExternalValidation/external_validation_metrics.csv,"level, config, stream, metric, observed, model_P2_5, model_P50, model_P97_5, status",see metric,"every observed statistic with the 95% model interval (and the 0.5-99.5 sensitivity interval) and its status (consistent, discordant, descriptive)"
+results/ExternalValidation/external_validation_verdicts.csv,"level, evidence_class, verdict",-,headline class (complete/partial/inconclusive/impossible) and verdict of levels A-E
+extval_traj_<cfg>.parquet (not tracked),"_key, B_w{w}_t{t}_{stat}",-,"regenerated S0 trajectories (4,000 per configuration) with descriptors for levels A, B and D; hash-keyed cache"

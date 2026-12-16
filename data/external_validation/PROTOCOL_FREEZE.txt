@@ -1,0 +1,9 @@
+Protocol freeze record
+Frozen (UTC): 2026-12-16T11:09:12Z
+No model-versus-observation statistic had been computed at this time.
+
+c2802c3d415a58d58841a002e420f2cd4e4c11ae4b2ab4cfce67b6c188197b94 *VALIDATION_PROTOCOL.md
+57ca1629f264d8b72ae1220e42a542953c06b38c5cbc8177290c3fbf7e4511d6 *wusiman2021_fig4-5A_weekday_means.csv
+fb2f6d5f9c979d2773bd9dc8686df61f58fdc8dda97661f94bffd201a7fc1c1c *wusiman2021_fig4-5B_weekday_hourly_profile.csv
+9c2bbafd7af4f2df6c4bfa5228ca32da4b7a02dc67e9ec7d4b1d4fa30e237572 *xu2022_fig5a_inlet_COD_digitised.csv
+Addendum 1 written (UTC): 2026-12-16T11:11:09Z
