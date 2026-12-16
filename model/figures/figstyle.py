@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Shared matplotlib style for the figures of the study (Fira Sans, blue/orange palette, 600 dpi).
 
 Fira Sans (SIL Open Font License) is not distributed with this repository: download it from Google Fonts and place the

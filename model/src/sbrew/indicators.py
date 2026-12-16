@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Environmental performance and pollution-risk indicators.
 
 All quantities refer to the analysis window (after warm-up). Q in m3 per interval, L in kg COD

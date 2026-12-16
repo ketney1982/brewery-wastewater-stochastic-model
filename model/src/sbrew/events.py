@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Discrete-event generation for a virtual brewery.
 
 Events are produced from a physically consistent production calendar: brews -> fermenter fills

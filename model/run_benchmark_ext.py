@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Supplementary benchmarking against full texts supplied by the author on 15 December 2026.
 
 These comparisons were specified AFTER the main Monte Carlo had been run and are reported as a

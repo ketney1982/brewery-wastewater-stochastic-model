@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Figure 5 and Figure 6 of the brewery-wastewater study, redrawn from the statistical results tables.
 
     fig5(repo, out_png)   Figure 5 - treatment-capacity exceedance and temporal masking

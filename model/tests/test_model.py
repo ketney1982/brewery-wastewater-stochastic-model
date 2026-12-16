@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Verification tests (V1-V5 of the research architecture). Run: pytest -q model/tests"""
 import sys
 from pathlib import Path

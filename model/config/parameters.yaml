@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 # Epistemic (outer-loop) parameters. Each has: dist (uniform|loguniform), low, high, nominal,
 # unit, evidence class (A measured, B aggregated statistic, C physically derived, D engineering
 # assumption) and source keys (see 02_References/Source_Register.csv). Ranges are declared as

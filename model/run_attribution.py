@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Attribution of short-term load peaks to source areas (H2), baseline S0, under the reference model and
 the structural alternatives M1-M4 (audit J.5).
 

@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Structural uncertainty (audit J.1, J.4, J.5): compare the reference model M0 with the alternatives
 M1 (unrepresented COD), M2 (collection-system attenuation), M3 (limited cellar crews and CIP stations)
 and M4 (all three), using paired designs (K = 200, R = 10; identical parameter draws, structural draws

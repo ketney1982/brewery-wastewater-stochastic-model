@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Additional verification tests introduced after the independent audit (K.2)."""
 import sys
 from pathlib import Path
@@ -298,3 +299,84 @@ def test_unrepresented_load_and_attenuation_conserve_mass():
     y = linear_reservoir(x, 2.0, 0.25)
     assert y.sum() == pytest.approx(x.sum(), rel=1e-6)
     assert y.max() < x.max()
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+def test_cip_reuse_waits_for_the_end_of_the_cleaning_that_produces_the_rinse(cfg):
+    """R03 (temporal availability): in the reference structure cleanings of the same kind overlap; a pre-rinse can only use
+    rinses of cleanings that have already ended, so cumulative use at the start of each cleaning never exceeds the
+    cumulative final-rinse stock of cleanings that finished by then."""
+    th = params.nominal()
+    ev = generate(BR[cfg], th, np.random.SeedSequence([31]), PAR, H)
+    d4 = apply(ev, SC["S4"], SC["options"])
+    n_overlap = 0
+    for code in (T["cip_ferm"], T["cip_bbt"]):
+        idx = np.where(ev.typ == code)[0]; idx = idx[np.argsort(ev.t0[idx], kind="stable")]
+        end = ev.t0[idx] + ev.dur[idx]
+        n_overlap += int((ev.t0[idx][1:] < end[:-1] - 1e-9).sum())
+        for k, j in enumerate(idx):
+            produced = d4.stored_ev_m3[idx[end <= ev.t0[j] + 1e-9]].sum()          # stock of cleanings finished before this one starts
+            used = d4.recovered_ev_m3[idx[: k + 1]].sum()                           # use up to and including this cleaning
+            assert used <= produced + 1e-9
+            produced_m = d4.stored_cod_ev_kg[idx[end <= ev.t0[j] + 1e-9]].sum()    # the same for the COD carried by the rinse
+            used_m = d4.back_cod_ev_kg[idx[: k + 1]].sum()
+            assert used_m <= produced_m + 1e-9
+    assert n_overlap > 0            # the situation is present in the realisation, so the test is not vacuous
+
+
+def test_cip_reuse_without_overlap_is_unchanged_by_the_availability_rule():
+    """If cleanings never overlap, 'available at the end of the cleaning' coincides with 'available after the previous
+    cleaning in the sequence': the M3/M4 structures (limited CIP stations) must give the same reused water as a chain
+    in which each cleaning draws on the stock left by the previous ones (all three configurations)."""
+    th = params.nominal()
+    for cfg in ("B1", "B2", "B3"):
+        ev = generate(BR[cfg], th, np.random.SeedSequence([32]), PAR, H, resources=True)
+        d0 = apply(ev, SC["S0"], SC["options"]); d4 = apply(ev, SC["S4"], SC["options"])
+        for code in (T["cip_ferm"], T["cip_bbt"]):
+            idx = np.where(ev.typ == code)[0]; idx = idx[np.argsort(ev.t0[idx], kind="stable")]
+            assert np.all(ev.t0[idx][1:] >= (ev.t0[idx] + ev.dur[idx])[:-1] - 1e-9)   # no overlap in the booked schedule
+            s_v = 0.0
+            for i in idx:                                                               # sequential reference rule
+                u = min(s_v, d0.Vw_m3[i]); s_v -= u
+                assert d4.recovered_ev_m3[i] == pytest.approx(u, rel=1e-9, abs=1e-12), cfg
+                s_v += d4.stored_ev_m3[i]
+
+
+@pytest.mark.parametrize("cfg", ["B1", "B2", "B3"])
+def test_window_edge_inventories_reconcile_with_the_end_of_horizon_inventory(cfg):
+    """R02/R03 (inventories at the window limits): the stock at the end of the horizon equals the stock built minus
+    the stock used up to that time, the stock never becomes negative at any time, and the beer recovered at a transfer and
+    still in the bright-beer tank at the end is reported separately from the beer packaged in the window."""
+    from sbrew.scenarios import bbt_recovered_beer, cip_stock_at
+    th = params.nominal()
+    ev = generate(BR[cfg], th, np.random.SeedSequence([33]), PAR, H)
+    d4 = apply(ev, SC["S4"], SC["options"]); d11 = apply(ev, SC["S11"], SC["options"])
+    t_lo = 24.0 * PAR["simulation"]["warmup_d"]
+    for t in np.linspace(0.0, H, 60):
+        v, m = cip_stock_at(ev, d4, t)
+        assert v >= -1e-9 and m >= -1e-9
+    v_end, m_end = cip_stock_at(ev, d4, 1e12)                                           # after every cleaning has ended
+    assert v_end == pytest.approx(d4.cip_inventory[0], rel=1e-9, abs=1e-9)
+    assert m_end == pytest.approx(d4.cip_inventory[1], rel=1e-9, abs=1e-9)
+    v_lo, _ = cip_stock_at(ev, d4, t_lo); v_hi, _ = cip_stock_at(ev, d4, H)
+    assert v_lo >= -1e-9 and v_hi >= -1e-9                   # stores at the window start and end (cleanings after H may still draw on v_hi)
+    assert v_hi <= d4.stored_ev_m3.sum() + 1e-9
+    g_in, g_out = bbt_recovered_beer(ev, d11, SC["S11"], t_lo, H)
+    assert g_in >= 0.0 and g_out >= 0.0
+    assert bbt_recovered_beer(ev, d4, SC["S4"], t_lo, H) == (0.0, 0.0)                  # S4 does not recover beer
+    tr = ev.transfers
+    b = float(SC["S11"]["beer_loss_red"])
+    tracked = set(tr[:, 4].astype(int).tolist())
+    n_transfer_win = int(((ev.typ == T["transfer"]) & (ev.t0 >= t_lo) & (ev.t0 < H)).sum())
+    n_held = n_transfer_win - len([i for i in tracked if t_lo <= ev.t0[i] < H])
+    assert (g_out > 0.0) == (n_held > 0)                                                # held batches <-> held recovered beer
+    # magnitudes: (a) the production gain of batches transferred before the window and packaged in it, recomputed row by
+    # row, never exceeds the total gain credited to the window; (b) the beer held at the end equals the beer returned to the
+    # tank at all transfers of the window minus that of the batches that were followed to the filler (a different route)
+    gain_win = d11.beer_gain_hL[(tr[:, 0] >= t_lo) & (tr[:, 0] < H)].sum()
+    g_in_rows = sum(float(d11.beer_gain_hL[k]) for k in range(len(tr)) if tr[k, 3] < t_lo <= tr[k, 0])
+    assert g_in == pytest.approx(g_in_rows, rel=1e-12, abs=1e-12) and g_in <= gain_win + 1e-9
+    win_tr = np.where((ev.typ == T["transfer"]) & (ev.t0 >= t_lo) & (ev.t0 < H))[0]
+    tracked_win = [i for i in win_tr if i in tracked]
+    assert g_out == pytest.approx(b * (ev.Vp[win_tr].sum() - ev.Vp[tracked_win].sum()), rel=1e-9, abs=1e-9)
+    assert g_out <= b * ev.Vp[win_tr].sum() + 1e-9

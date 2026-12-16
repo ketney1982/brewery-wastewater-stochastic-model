@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Hierarchical (two-loop) Monte Carlo.
 
 Outer loop: K epistemic parameter vectors (Latin hypercube on independent priors).

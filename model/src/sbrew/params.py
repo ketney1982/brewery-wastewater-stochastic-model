@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Parameter handling: configuration loading, epistemic sampling and physically derived quantities.
 
 Units: volumes in hL unless stated, masses in kg COD, concentrations in g/L (= kg/m3) internally,

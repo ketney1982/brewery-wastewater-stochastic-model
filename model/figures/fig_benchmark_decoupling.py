@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Figure 2 and Figure 4 of the brewery-wastewater study, redrawn from the tables in <repo>/results.
 
     fig2(repo, out_png)   Figure 2 - Monte Carlo convergence (a), benchmarking against observations (b),

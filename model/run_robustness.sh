@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Author: Ketney Otto
 # Structural robustness experiments (paired with the reference run ref100: same K, R, seeds and
 # parameter draws; only the stated assumption changes).
 set -euo pipefail

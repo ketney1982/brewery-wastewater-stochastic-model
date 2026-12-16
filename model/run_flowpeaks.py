@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Baseline flow peaking and departmental volumes for comparison with the BREF (Section 4.3.4, Table 4.2).
 Design: K = 100 x R = 10 (same draws as ref100), S0 only.
 Output: results/Benchmarking/flow_peaks.parquet"""

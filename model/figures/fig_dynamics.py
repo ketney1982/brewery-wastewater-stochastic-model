@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Figure 3 and Figure S2 of the brewery-wastewater study, redrawn from the representative-trajectory data
 (results/Aggregated/representative_{events,cycles,series}_B2.csv) written by model/make_figures.py::representative().
 

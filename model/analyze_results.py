@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Statistical post-processing of the main Monte Carlo experiment.
 
 Reports medians and 95 % model-based uncertainty intervals (2.5-97.5 percentiles over all

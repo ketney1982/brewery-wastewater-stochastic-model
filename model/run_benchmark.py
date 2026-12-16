@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Aggregated benchmarking of the baseline (S0) against reserved plant-level data (main set) and against
 data obtained after the first simulations (supplementary set, decision D48), for the reference model
 M0 (main run) and for the structural alternatives M1-M4 (paired runs, K = 200, R = 10).
@@ -30,8 +31,8 @@ OUT = ROOT / "results" / "Benchmarking"
 
 WK = (12.09 + 9.23) / 2 / ((45.46 + 51.49 + 48.04 + 44.51 + 39.33) / 5)
 POINT = [  # id, set, source, record, config, column, observed, note
-    ("BM01", "main", "PETE2022", "R001", "B1", "SFWC", 12.8, "annual specific freshwater use, microbrewery"),
-    ("BM02", "main", "PETE2022", "R002", "B1", "SWWG", 10.8, "annual specific wastewater discharge, microbrewery"),
+    ("BM01", "main", "PETE2022", "R001", "B1", "SFWC", 12.8, "specific freshwater use, microbrewery (first half of 2018)"),
+    ("BM02", "main", "PETE2022", "R002", "B1", "SWWG", 10.8, "specific wastewater discharge, microbrewery (first half of 2018)"),
     ("BM03", "main", "NYDR2025", "R029", "B3", "SFWC", 5.59, "annual specific water use, 1.37 Mhl/yr brewery"),
     ("BM04", "main", "WUSI2021", "R031", "B1", "mean_grab4", 3647.0, "mean of daily 4-grab composites, craft brewery"),
     ("BM05", "main", "WUSI2021", "R031", "B2", "mean_grab4", 3647.0, "same observation against B2"),

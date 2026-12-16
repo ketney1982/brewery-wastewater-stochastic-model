@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Regenerate the representative trajectories and the figures of the study from the code and the results.
 
 Usage: python model/make_figures.py [--out DIR] [--only fig2 fig3 fig4 fig5 fig6 figS2 figS3 figS4 figS5]

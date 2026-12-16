@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Main hierarchical Monte Carlo experiment (S0-S11, B1-B3).
 
 Usage: python model/run_simulation.py [--K 1000] [--R 20] [--configs B1 B2 B3] [--tag main] [--structure M0]

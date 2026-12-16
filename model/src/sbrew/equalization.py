@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Perfectly mixed storage tank without reaction (equalisation basin or high-strength holding tank).
 
 Discrete-time mass balances over each interval dt (h), with inflow volume v_in[k] (m3) and COD

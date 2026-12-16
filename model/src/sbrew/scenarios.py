@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Application of predefined management scenarios to an event table (no optimisation).
 
 Bookkeeping rules (audit R01-R03):
@@ -35,7 +36,10 @@ class Discharge:
     Mu: np.ndarray           # kg COD of unrepresented origin contained in M, per event
     Vf_m3: np.ndarray        # fresh water per event (m3); differs from Vw_m3 only under CIP reuse
     recovered_ev_m3: np.ndarray  # reused CIP water per event (m3)
-    cip_inventory: tuple     # (m3, kg COD) still stored in the CIP rinse inventory at the end of the horizon
+    cip_inventory: tuple     # (m3, kg COD) in the CIP rinse stores once every cleaning has finished (incl. rinses still in process)
+    stored_ev_m3: np.ndarray     # final-rinse water diverted to the store by each cleaning (m3); available when it ends
+    stored_cod_ev_kg: np.ndarray  # COD carried by that water (kg)
+    back_cod_ev_kg: np.ndarray    # COD released from the store with the pre-rinse of each cleaning (kg)
 
 
 def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
@@ -58,6 +62,7 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
     Vf = Vw.copy()                       # fresh water per event (reuse below lowers it at a different event than the drain)
     rho = float(sc.get("cip_reuse", 0.0))
     recovered_ev = np.zeros(n)
+    stored_ev = np.zeros(n); stored_m_ev = np.zeros(n); back_ev = np.zeros(n)
     inv_end = (0.0, 0.0)
     if rho > 0:
         eta = float(opt.get("reuse_recovery_eff", 0.8))
@@ -67,7 +72,17 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
             idx = np.where(typ == code)[0]
             idx = idx[np.argsort(ev.t0[idx], kind="stable")]
             s_v = s_m = 0.0                                          # inventory of this kind of cleaning
+            pend = []                                                # final rinses of cleanings still running: (end, m3, kg)
             for i in idx:
+                # a final rinse joins the stock only when its cleaning has ended (start + duration); cleanings of the same
+                # kind may overlap (no station limit in M0-M2), and a later cleaning cannot use a rinse that does not exist yet
+                keep = []
+                for rec in pend:
+                    if rec[0] <= ev.t0[i] + 1e-9:
+                        s_v += rec[1]; s_m += rec[2]
+                    else:
+                        keep.append(rec)
+                pend = keep
                 # (1) pre-rinse from the stock of earlier cleanings of the same kind: replaces fresh water; the
                 #     COD held by the stock is released with this cleaning
                 u = min(s_v, Vw[i])
@@ -77,14 +92,17 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
                     Vf[i] -= u
                     M[i] += back
                     recovered_ev[i] = u
-                # (2) final rinse (share rho of the water) diverted to storage; the share eta that is reusable stays
-                #     in the stock, the rest is purged to drain with this cleaning
+                    back_ev[i] = back
+                # (2) final rinse (share rho of the water) diverted to storage; the share eta that is reusable goes to the
+                #     stock when the cleaning ends, the rest is purged to drain with this cleaning
+                #     (the nominal duration is used for the end, which is conservative when durations are scaled afterwards)
                 st_v = Vw[i] * rho * eta
                 st_m = min(st_v * c_ret, M[i])                       # only COD that the cleaning actually discharges
                 Vw[i] -= st_v
                 M[i] -= st_m
-                s_v += st_v; s_m += st_m
-            inv_v += s_v; inv_m += s_m
+                stored_ev[i] = st_v; stored_m_ev[i] = st_m
+                pend.append((ev.t0[i] + ev.dur[i], st_v, st_m))
+            inv_v += s_v + sum(r_[1] for r_ in pend); inv_m += s_m + sum(r_[2] for r_ in pend)
         inv_end = (inv_v * 0.1, inv_m)
     seg = np.zeros(n)
     s = float(sc.get("yeast_seg", 0.0))
@@ -128,7 +146,36 @@ def apply(ev: EventTable, sc: dict, opt: dict) -> Discharge:
     hl2m3 = 0.1
     return Discharge(ev.t0, dur, (Vw + Vp) * hl2m3, M + ev.Mu, typ, float(Vf.sum() * hl2m3),
                      float(recovered_ev.sum() * hl2m3), seg, Vw * hl2m3, gain, ev.Mu, Vf * hl2m3,
-                     recovered_ev * hl2m3, inv_end)
+                     recovered_ev * hl2m3, inv_end, stored_ev * hl2m3, stored_m_ev, back_ev)
+
+
+def cip_stock_at(ev: EventTable, d: Discharge, t: float) -> tuple:
+    """(m3, kg COD) in the CIP rinse stores at time t: final rinses of the cleanings that have ended by t (end <= t),
+    minus what the pre-rinses that started by t (start <= t) have drawn. Rinses of cleanings still running at t are not
+    in the store yet. This is an inventory at an instant: the water credited to the analysis window is weighted by the
+    overlap of each event with the window, so for a cleaning that straddles a window limit the stock and the window
+    water do not close exactly (the difference is a fraction of one cleaning). The availability rule in apply() uses
+    the tolerance 1e-9 h; the instants here are compared without it."""
+    ends = ev.t0 + ev.dur
+    v = d.stored_ev_m3[ends <= t].sum() - d.recovered_ev_m3[ev.t0 <= t].sum()
+    m = d.stored_cod_ev_kg[ends <= t].sum() - d.back_cod_ev_kg[ev.t0 <= t].sum()
+    return float(v), float(m)
+
+
+def bbt_recovered_beer(ev: EventTable, d: Discharge, sc: dict, t_lo: float, t_hi: float) -> tuple:
+    """Recovered beer (hL) at the two ends of the analysis window [t_lo, t_hi), on two different bases:
+    (a) net production gain (extra packaged beer after film and packaging loss, plus the saved packaging loss) of batches
+    that were transferred before t_lo and are packaged inside the window, hence credited to the window; (b) gross volume
+    returned to the bright-beer tank at transfers inside the window by batches that were not followed to the filler
+    (these batches are not in EventTable.transfers) and are therefore still in the tank at t_hi and not credited."""
+    b = float(sc.get("beer_loss_red", 0.0))
+    tr = ev.transfers
+    if b <= 0.0 or tr is None or not len(tr):
+        return 0.0, 0.0
+    cred_in = float(d.beer_gain_hL[(tr[:, 3] < t_lo) & (tr[:, 0] >= t_lo)].sum())
+    tracked = set(tr[:, 4].astype(int).tolist())
+    held = [i for i in np.where((ev.typ == T["transfer"]) & (ev.t0 >= t_lo) & (ev.t0 < t_hi))[0] if i not in tracked]
+    return cred_in, float(b * ev.Vp[held].sum())
 
 
 def hs_mask(typ: np.ndarray) -> np.ndarray:

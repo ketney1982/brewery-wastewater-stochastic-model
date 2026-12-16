@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """One model realisation: event generation -> scenarios -> time series -> indicators.
 
 Model structures (audit J.1): M0 reference; M1 + unrepresented COD; M2 + collection-system
@@ -20,7 +21,7 @@ from .equalization import linear_reservoir, mixed_tank
 from .events import AREA, FERM_TYPES, T, TYPES, add_unrepresented, generate
 from .params import load_yaml, nominal
 from .profiles import bin_profile, window_fraction
-from .scenarios import apply, hs_mask
+from .scenarios import apply, bbt_recovered_beer, cip_stock_at, hs_mask
 
 _PAR = load_yaml("parameters.yaml")
 _SC = load_yaml("scenarios.yaml")
@@ -184,6 +185,8 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
         Mrep_ev = (d.M - d.Mu) * w_m; Mu_ev = d.Mu * w_m       # COD of represented / unrepresented origin
         ferm = np.isin(tev, FERM_TYPES)
         fresh_m3 = float((d.Vf_m3 * w_v).sum()) + brew_liquor_hL * 0.1
+        cs_lo = cip_stock_at(ev, d, t_lo); cs_hi = cip_stock_at(ev, d, t_hi)        # stores at the window edges (R03)
+        bb = bbt_recovered_beer(ev, d, sc, t_lo, t_hi)                              # recovered beer at the window edges (R02)
         res = dict(
             beer_hL=beer,
             SFWC=fresh_m3 * 10.0 / beer,
@@ -209,6 +212,8 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
             stored_V_m3=stored_V, stored_M_kg=stored_M, eq_overflow_m3=res_ovf[0], eq_overflow_kg=res_ovf[1],
             occupancy_violations=ev.meta["occupancy_violations"], postponed_brews=ev.meta["postponed_brews"],
             ops_beyond_shift=ev.meta["ops_beyond_shift"], cip_inv_V_m3=d.cip_inventory[0], cip_inv_M_kg=d.cip_inventory[1],
+            cip_stock_start_m3=cs_lo[0], cip_stock_end_m3=cs_hi[0], cip_stock_start_kg=cs_lo[1], cip_stock_end_kg=cs_hi[1],
+            bbt_beer_in_hL=bb[0], bbt_beer_out_hL=bb[1],
             gen_COD_kg=float(Mev.sum()), gen_V_m3=float(Vev.sum()),
         )
         for a in AREAS:

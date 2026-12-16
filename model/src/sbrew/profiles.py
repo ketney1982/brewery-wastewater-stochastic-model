@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Exact integration of event discharge profiles onto a regular time grid.
 
 Each event releases a total quantity Q_j (volume or COD mass) with a normalised temporal profile

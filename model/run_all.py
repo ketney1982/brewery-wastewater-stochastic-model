@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Reproduce the full study (tests -> main Monte Carlo -> structural family -> robustness -> attribution ->
 sensitivity -> flow peaks -> benchmark -> statistics -> CSV export of the Parquet results).
 Approximate cost on 2 CPU cores: main MC ~45 min, structural family ~20 min, robustness ~15 min, sensitivity

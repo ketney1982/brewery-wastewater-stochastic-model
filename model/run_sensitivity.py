@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Global sensitivity screening (Morris elementary effects, SALib) with stochastic noise handling.
 
 Each model evaluation f(theta) is the mean over R inner aleatory realisations that use the SAME

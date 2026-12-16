@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Structural robustness: compare key effects between the reference run (ref100: K = 100, R = 10)
 and runs that change one assumption (same parameter draws and random streams).
 Output: results/Statistical/robustness.csv"""

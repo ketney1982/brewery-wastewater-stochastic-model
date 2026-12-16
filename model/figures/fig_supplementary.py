@@ -1,3 +1,4 @@
+# Author: Ketney Otto
 """Figures S3, S4 and S5 of the brewery-wastewater study, drawn from the statistical results of the repository.
 
     figS3(repo, out_png)  Figure S3 - median paired change of eight indicators in B1-B3 for scenarios S1-S11

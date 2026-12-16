@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Author: Ketney Otto
 # Structural uncertainty (audit J.1): model family M0-M4 with paired designs (K = 200, R = 10; same
 # parameter draws, structural draws and random streams in every structure).
 set -euo pipefail

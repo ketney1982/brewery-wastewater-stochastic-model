@@ -11,7 +11,7 @@ M0,B1,S7,0.0,,
 M0,B1,S8,0.0,,
 M0,B1,S9,0.0,,
 M0,B1,best,,SFWC,S11
-M0,B1,best,,SCL,S11
+M0,B1,best,,SCL,S10
 M0,B1,best,,FWCOD,S6
 M0,B1,best,,TPAF15,S11
 M0,B1,best,,C_TCEP_day_k2.0,S11
@@ -62,7 +62,7 @@ M1,B1,S7,0.0,,
 M1,B1,S8,0.0,,
 M1,B1,S9,0.0,,
 M1,B1,best,,SFWC,S11
-M1,B1,best,,SCL,S10
+M1,B1,best,,SCL,S11
 M1,B1,best,,FWCOD,S6
 M1,B1,best,,TPAF15,S11
 M1,B1,best,,C_TCEP_day_k2.0,S11
@@ -113,7 +113,7 @@ M2,B1,S7,0.0,,
 M2,B1,S8,0.0,,
 M2,B1,S9,0.0,,
 M2,B1,best,,SFWC,S11
-M2,B1,best,,SCL,S11
+M2,B1,best,,SCL,S10
 M2,B1,best,,FWCOD,S6
 M2,B1,best,,TPAF15,S11
 M2,B1,best,,C_TCEP_day_k2.0,S11
