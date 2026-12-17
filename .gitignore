@@ -5,3 +5,8 @@ __pycache__/
 # Generated simulation data
 results/**/*.parquet
 /results/Raw_Simulation/**/*.csv.gz
+
+# Google Cloud runs: downloaded results and local settings (see cloud/README.md)
+cloud_runs/
+cloud/config.local.json
+cloud/README.md

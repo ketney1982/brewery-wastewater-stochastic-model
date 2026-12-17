@@ -27,6 +27,9 @@ sys.path.insert(0, str(ROOT / "model" / "src"))
 from sbrew import extval as ev                                   # noqa: E402
 from sbrew import monte_carlo as mc                              # noqa: E402
 
+# worker processes of the pools below: SBREW_PROCESSES if set (as for the other scripts), else 12; the results do not depend on it
+DEFAULT_PROCESSES = int(os.environ.get("SBREW_PROCESSES", "12"))
+
 EVD = ROOT / "results" / "ExternalValidation"
 DAT = ROOT / "data" / "external_validation"
 RAW = Path(os.environ.get("SBREW_RAW", ROOT / "results" / "Raw_Simulation"))
@@ -307,7 +310,7 @@ def wusiman_errorbars() -> pd.DataFrame:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=12)
+    ap.add_argument("--processes", type=int, default=DEFAULT_PROCESSES)
     ap.add_argument("--stride", type=int, default=10)
     ap.add_argument("--skip-noise", action="store_true")
     a = ap.parse_args()

@@ -43,23 +43,55 @@ def temporal_validation(py):
     run([py, "model/run_external_validation_observation.py"])
 
 
-def export_csv():
+def _csv_from_parquet(job):
+    """Worker of export_csv: one Parquet file to one CSV file."""
+    import pandas as pd
+    src, dst, gz = job
+    pd.read_parquet(src).to_csv(dst, index=False, **({"compression": "gzip"} if gz else {}))
+
+
+def _csv_from_frame(job):
+    """Worker of export_csv: one DataFrame (here one scenario of a main-run file) to a gzip-compressed CSV file."""
+    dst, df = job
+    df.to_csv(dst, index=False, compression="gzip")
+
+
+def export_csv(processes=None):
     """Convert the Parquet results to the CSV files published in the repository without changing any value:
     trajectory-level results to gzip-compressed CSV (the main run split by scenario), statistical, benchmark and
-    sensitivity tables to plain CSV, and the run settings (mc_*_metadata.json) to runs_metadata.csv."""
+    sensitivity tables to plain CSV, and the run settings (mc_*_metadata.json) to runs_metadata.csv.
+    The files are independent and are converted by `processes` worker processes (default: SBREW_PROCESSES, else 2); the content of every
+    file is the same as with one process. The main-run files are read here, one at a time, and their scenarios are written by the workers."""
+    import contextlib
+    import multiprocessing
     import pandas as pd
+    n = processes or int(os.environ.get("SBREW_PROCESSES", "2"))
     raw = ROOT / "results" / "Raw_Simulation"
+    jobs, mains = [], []
     for p in sorted(raw.glob("*.parquet")):
-        df = pd.read_parquet(p)
-        if p.name.startswith("mc_main_") and "scenario" in df.columns:
-            cfg = p.stem.split("_")[-1]
-            for s, g in df.groupby("scenario", sort=False):
-                g.to_csv(raw / f"mc_main_{cfg}_{s}.csv.gz", index=False, compression="gzip")
+        if p.name.startswith("mc_main_"):
+            mains.append(p)
         else:
-            df.to_csv(raw / (p.stem + ".csv.gz"), index=False, compression="gzip")
+            jobs.append((p, raw / (p.stem + ".csv.gz"), True))
     for sub in ("Statistical", "Benchmarking", "Sensitivity"):
         for p in sorted((ROOT / "results" / sub).glob("*.parquet")):
-            pd.read_parquet(p).to_csv(p.with_suffix(".csv"), index=False)
+            jobs.append((p, p.with_suffix(".csv"), False))
+    with (multiprocessing.Pool(n) if n > 1 else contextlib.nullcontext()) as pool:
+        imap = (lambda f, js: pool.imap_unordered(f, js, chunksize=1)) if pool else map
+        pending = imap(_csv_from_parquet, jobs)       # runs in the workers while the main-run files are read below
+        for p in mains:
+            df = pd.read_parquet(p)
+            if "scenario" in df.columns:
+                cfg = p.stem.split("_")[-1]
+                frames = [(raw / f"mc_main_{cfg}_{s}.csv.gz", g) for s, g in df.groupby("scenario", sort=False)]
+            else:
+                frames = [(raw / (p.stem + ".csv.gz"), df)]
+            del df
+            for _ in imap(_csv_from_frame, frames):
+                pass
+            del frames
+        for _ in pending:
+            pass
     rows = []
     for p in sorted(raw.glob("mc_*_metadata.json")):
         m = json.loads(p.read_text())

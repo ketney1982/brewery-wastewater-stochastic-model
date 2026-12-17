@@ -27,6 +27,9 @@ sys.path.insert(0, str(ROOT / "model" / "src"))
 from sbrew import extval as ev  # noqa: E402
 from sbrew import monte_carlo as mc  # noqa: E402
 
+# worker processes of the pools below: SBREW_PROCESSES if set (as for the other scripts), else 12; the results do not depend on it
+DEFAULT_PROCESSES = int(os.environ.get("SBREW_PROCESSES", "12"))
+
 DATA = ROOT / "data" / "external_validation"
 RAW = Path(os.environ.get("SBREW_RAW", ROOT / "results" / "Raw_Simulation"))   # stored main-experiment results (gitignored; regenerable)
 OUT = ROOT / "results" / "ExternalValidation"
@@ -222,7 +225,7 @@ def evaluate_D(trajs: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.DataFrame(rows), pd.DataFrame(verd)
 
 
-def descriptive_distances(xu: np.ndarray, taus=(24.0, 120.0, 240.0), stride=100, processes=12) -> pd.DataFrame:
+def descriptive_distances(xu: np.ndarray, taus=(24.0, 120.0, 240.0), stride=100, processes=DEFAULT_PROCESSES) -> pd.DataFrame:
     """Addendum 1, item 4: KS and 1-Wasserstein distance between the standardised hourly COD of the observed series and of the
     model windows (z-scores per 300-h window), for a subset of the draws. Description only; no verdict uses it."""
     rows = []
@@ -288,7 +291,7 @@ def evaluate():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=12)
+    ap.add_argument("--processes", type=int, default=DEFAULT_PROCESSES)
     ap.add_argument("--stride", type=int, default=10)
     ap.add_argument("--stage", default="all", choices=["all", "generate", "evaluate"])
     a = ap.parse_args()

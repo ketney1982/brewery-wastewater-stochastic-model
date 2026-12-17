@@ -295,7 +295,7 @@ def level_d_operators(stride: int, processes: int) -> tuple[pd.DataFrame, pd.Dat
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=12)
+    ap.add_argument("--processes", type=int, default=rv.DEFAULT_PROCESSES)
     ap.add_argument("--stride", type=int, default=10)
     ap.add_argument("--stage", choices=["all", "levelD", "structures"], default="all")
     a = ap.parse_args()
