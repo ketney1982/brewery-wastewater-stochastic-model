@@ -4,7 +4,7 @@ data obtained after the first simulations (supplementary set, decision D48), for
 M0 (main run) and for the structural alternatives M1-M4 (paired runs, K = 200, R = 10).
 
 Only statistics that correspond to what each source reports are compared:
-  annual specific water use / wastewater ratio  -> SFWC, SWWG
+  specific water use / wastewater ratio reported for a year or half-year -> SFWC, SWWG of the 90-day window (periods differ)
   daily composites of 4 grabs 6 h apart (WUSI2021) -> mean_grab4, CV_grab4
   three 8-h composites per day (SHUM2024)       -> mean_comp8h, CV_comp8h
   daily composite samples (KHUM2022)            -> mean_comp24h (flow-weighted daily mean); the

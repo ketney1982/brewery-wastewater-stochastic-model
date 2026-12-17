@@ -22,16 +22,16 @@
   "extra_conc": 0.0,
   "checkpoint_dir": null,
   "chunk": 25,
-  "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
-  "numpy": "2.2.6",
-  "pandas": "2.2.3",
-  "scipy": "1.16.1",
-  "platform": "Windows-11-10.0.26100-SP0",
-  "started": "2026-12-16 18:09:11",
+  "python": "3.11.16 | packaged by conda-forge | (main, Sep  2 2026, 23:31:17) [MSC v.1944 64 bit (AMD64)]",
+  "numpy": "2.4.6",
+  "pandas": "2.3.3",
+  "scipy": "1.17.1",
+  "platform": "Windows-10-10.0.26100-SP0",
+  "started": "2026-12-16 20:03:22",
   "timings": {
-    "B1": 68.4,
-    "B2": 62.8,
-    "B3": 87.3
+    "B1": 48.6,
+    "B2": 41.2,
+    "B3": 68.0
   },
-  "finished": "2026-12-16 18:12:49"
+  "finished": "2026-12-16 20:05:59"
 }

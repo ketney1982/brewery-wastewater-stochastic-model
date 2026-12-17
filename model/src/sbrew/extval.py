@@ -254,7 +254,7 @@ def _window_sampling(Q, L, dt: float) -> dict:
 def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str = "M0", sampling: bool = False) -> dict:
     """S0 trajectory of the main experiment (same events, same seed) and the descriptors needed for Levels A, B, D.
     The series are rebuilt exactly as in simulate.run (apply -> series), so the stored S0 descriptors are reproduced.
-    With `sampling=True` the record also holds the level-B statistics of hourly grab samples (`_Bg`), the window means under the
+    With `sampling=True` the record also holds the level-B statistics of hourly grab-sampling proxies, i.e. the concentration of the first 15-min interval of each hour (`_Bg`), the window means under the
     sampling schemes `SAMPLING_SCHEMES` (`_Sm`) and the benchmark composites for other clock times of the first sample (keys `S_*`);
     the other fields are unchanged."""
     from . import simulate
@@ -304,7 +304,7 @@ def trajectory_record(config: str, th: dict, seed, sp_use: dict, structure: str 
             c = np.where(qh > 1e-9, 1000.0 * lh / np.where(qh > 1e-9, qh, 1.0), np.nan)
         for w in range(nwin):
             B[w, it] = series_stats(c[w * WIN_H:(w + 1) * WIN_H])
-        if sampling:                                   # instantaneous concentration at the start of every hour (grab) instead of the hourly mean
+        if sampling:                                   # grab-sampling proxy: concentration of the first 15-min interval of every hour, instead of the hourly mean
             nh = len(qh)
             qi = Qt[w0:][: nh * per_h: per_h]; li = Lt[w0:][: nh * per_h: per_h]
             with np.errstate(divide="ignore", invalid="ignore"):

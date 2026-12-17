@@ -107,9 +107,11 @@ Measured with the optimised code (Numba) and `SBREW_PROCESSES=14` on the machine
 
 | Step | Script | Measured time |
 |---|---|---|
-| Alternative operating calendars, one run (3 configurations, K = 200, R = 10, 12 scenarios) | `model/run_calendars.sh` | 3.1-3.9 min (6 runs: 3 calendars x M0, M4) |
+| Alternative operating calendars, one run (3 configurations, K = 200, R = 10, 12 scenarios) | `model/run_calendars.sh` | 2.1-2.9 min (6 runs: 3 calendars x M0, M4; Python 3.11.16 with Numba) |
 | Frozen temporal validation (4 000 regenerated S0 trajectories per configuration and the evaluation) | `model/run_external_validation.py` | 4 min 24 s |
 | Observation operators, structures M0-M4, sampling protocols (`--stage structures`) | `model/run_external_validation_observation.py` | 24 min 45 s |
+
+**Environment check.** A first set of the six calendar runs was made with another interpreter (system Python 3.13.5, NumPy 2.2.6, pandas 2.2.3, SciPy 1.16.1, no Numba), because `run_calendars.sh` called `python` from the PATH. The six runs were repeated in the environment of all other experiments (Python 3.11.16, NumPy 2.4.6, pandas 2.3.3, SciPy 1.17.1) with the same code, design and seeds. Beer volume and SFWC were identical in all 432 000 rows (18 files of 24 000 trajectory-scenario rows); every other numeric column agreed to a relative difference of at most 5e-14 of the column maximum (round-off), and the decision tables (`calendar_decisions.csv`, `calendar_integrated_failure_modes.csv`) were identical. The repository now contains the results of the repeated runs. The shell scripts use the interpreter named in `PYTHON` (set by `run_all.py` to its own) and print it at the start.
 
 The 67 min for the main experiment were measured with the original code; the 39 min quoted in section 3 for the optimised code
 is a projection and has not been measured. The sampling operators add the level-B statistics of hourly grab samples and the

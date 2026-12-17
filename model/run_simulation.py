@@ -40,6 +40,9 @@ if __name__ == "__main__":
     ap.add_argument("--structure", default="M0")
     ap.add_argument("--calendar", default=None,
                     help="alternative operating calendar of model/config/calendars.yaml (default: the reference calendar of breweries.yaml)")
+    ap.add_argument("--threshold_structure", default=None, choices=["M0", "M1", "M2", "M3", "M4"],
+                    help="structure whose nominal design load defines the fixed threshold of family C (default: the evaluated "
+                         "structure itself); used to apply one absolute threshold (kg COD/h) to several structures")
     ap.add_argument("--extra_conc", type=float, default=0.0,
                     help="structures with unrepresented COD (M1, M4): concentration (g/L) of the water that the omitted "
                          "sources carry with their COD; 0 (default) = no associated volume, as in the reference definition of M1")
@@ -61,6 +64,7 @@ if __name__ == "__main__":
                                           dependence=a.dependence, processes=a.processes, dt_min=a.dt,
                                           opt_over=opt or None, mass_profile=a.mass_profile, structure=a.structure,
                                           calendar=a.calendar,
+                                          **({"thr_structure": a.threshold_structure} if a.threshold_structure else {}),
                                           extra_conc_gL=a.extra_conc, checkpoint_dir=a.checkpoint_dir, chunk=a.chunk,
                                           progress=a.checkpoint_dir is not None)
         df.to_parquet(out / f"mc_{a.tag}_{c}.parquet", index=False)

@@ -417,3 +417,20 @@ def test_associated_water_dilutes_but_does_not_change_the_unrepresented_load_in_
     # the water added in the analysis window is the unrepresented mass of the window divided by the concentration (m3 = kg / (g/L))
     mu_win = a["S0"]["COD_share_unrepresented"] * a["S0"]["gen_COD_kg"]
     assert b["S0"]["gen_V_m3"] - a["S0"]["gen_V_m3"] == pytest.approx(mu_win / 10.0, rel=1e-9)
+
+
+def test_threshold_structure_applies_one_absolute_threshold_to_every_structure():
+    """Family C with `thr_structure`: the threshold is the nominal design load of the named structure, the same for
+    every evaluated structure; by default (or with the structure itself) the results are unchanged."""
+    th = params.nominal()
+    ref = simulate.nominal_design("B2", "M0")["L_kgh"]
+    own = simulate.run("B2", th, np.random.SeedSequence([21]), scenarios=["S0", "S9"], structure="M4")
+    same = simulate.run("B2", th, np.random.SeedSequence([21]), scenarios=["S0", "S9"], structure="M4", thr_structure="M4")
+    other = simulate.run("B2", th, np.random.SeedSequence([21]), scenarios=["S0", "S9"], structure="M4", thr_structure="M0")
+    assert own["S0"]["C_EOL_k2.0"] == same["S0"]["C_EOL_k2.0"]
+    assert "C_thr_L_kgh" not in own["S0"] and "C_thr_L_kgh" not in same["S0"]
+    assert other["S0"]["C_thr_L_kgh"] == pytest.approx(ref)
+    assert other["S0"]["mean_L_kgh"] == own["S0"]["mean_L_kgh"]           # the load itself does not depend on the threshold
+    assert other["S9"]["eq_overflow_kg"] == own["S9"]["eq_overflow_kg"]    # tanks keep the design of the evaluated structure
+    assert simulate.nominal_design("B2", "M4")["L_kgh"] > ref              # unrepresented load raises the nominal design load
+    assert other["S0"]["C_EOL_k2.0"] > own["S0"]["C_EOL_k2.0"]             # a lower absolute threshold gives more excess load

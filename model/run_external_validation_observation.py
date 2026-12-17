@@ -20,11 +20,12 @@ four questions about the comparability of the observed and the simulated quantit
    consistency is reported for every department, and the number of consistent comparisons is recomputed for fixed fractions.
 
 5. Sampling protocol. The frozen comparison treats every observed hour as the flow-weighted mean concentration of that hour (a composite).
-   The hourly COD of the plant of Xu et al. may instead be a grab (instantaneous) sample, and the benchmark composites of other
+   The hourly COD of the plant of Xu et al. may instead be a grab sample (represented here by the concentration of the first 15-min interval of each hour, which is not a strictly instantaneous sample), and the benchmark composites of other
    plants depend on the clock time of the first sample. For every structure the level-B statistics and the mean COD are recomputed for
-   hourly grab samples, for grabs restricted to 06-18 h, 18-06 h, weekdays and the weekend, and for four grabs per day; and the
+   hourly grab-sampling proxies, for grabs restricted to 06-18 h, 18-06 h, weekdays and the weekend, and for four grabs per day; and the
    mean and the coefficient of variation of the composites of the benchmarking (daily composites of four grabs 6 h apart, 8-h
-   composites, 24-h composites) are recomputed for every clock time of the first sample.
+   composites, 24-h composites) are recomputed for every clock time of the first sample (six clock times for four grabs, eight for the 8-h
+   composites and four selected start times, 0, 6, 12 and 18 h, for the 24-h composites, not all 24 clock hours).
 
 Usage:  python model/run_external_validation_observation.py [--processes P] [--stride 10] [--stage all|levelD|structures]
 Output: results/ExternalValidation/observation_*.csv

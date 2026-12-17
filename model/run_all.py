@@ -6,8 +6,9 @@ Measured cost with SBREW_PROCESSES=14 on a 16-thread workstation: main Monte Car
 or of the unrepresented-load variants (K = 200, R = 10) 3.5-4.2 min; each robustness case (K = 100, R = 10) 1.4-3.5 min; benchmark and statistical steps a few minutes in total;
 CSV export about 15 min (see `timings` in results/Raw_Simulation/mc_*_metadata.json). The worker count is set with the environment variable SBREW_PROCESSES (default 2);
 the compute-bound steps scale roughly with it (not measured with 2 processes).
-The alternative calendars (model/run_calendars.sh: three calendars under M0 and M4, K = 200, R = 10) took about 3.3 min per run
-(measured with the optimised code and SBREW_PROCESSES=14; 6 runs). The temporal validation was measured with 12 processes:
+The structural runs with one common absolute threshold (the last eight runs of model/run_structural.sh, K = 200, R = 10) took 3.1-4.1 min each (SBREW_PROCESSES=14).
+The alternative calendars (model/run_calendars.sh: three calendars under M0 and M4, K = 200, R = 10) took 2.1-2.9 min per run
+(measured with Python 3.11.16, the optimised code with Numba and SBREW_PROCESSES=14; 6 runs). The temporal validation was measured with 12 processes:
 regeneration and evaluation of the frozen protocol 34-55 s per configuration, sensitivity analyses about 6 min; the analyses of the compared
 quantities (observation operators, structures M0-M4, sampling protocols) have the measured time given in docs/PERFORMANCE.md.
 Times measured with the original code are marked as such in docs/PERFORMANCE.md; the 39 min given there for the optimised main
@@ -20,6 +21,7 @@ Usage: python model/run_all.py [--quick | --export-only | --temporal-only]
 import argparse
 import gzip
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +31,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(cmd):
     print(">>", " ".join(cmd), flush=True)
-    subprocess.run(cmd, cwd=ROOT, check=True)
+    # the shell scripts of the study use the interpreter of this process (PYTHON), not whichever `python` comes first on the PATH
+    subprocess.run(cmd, cwd=ROOT, check=True, env={**os.environ, "PYTHON": sys.executable})
 
 
 def temporal_validation(py):
@@ -99,6 +102,7 @@ if __name__ == "__main__":
     run([py, "model/analyze_structural.py"])
     run([py, "model/analyze_integrated.py"])
     run([py, "model/analyze_calendars.py"])
+    run([py, "model/analyze_common_threshold.py"])
     run([py, "model/analyze_classD.py"])
     run([py, "model/analyze_m1volume.py"])
     export_csv()

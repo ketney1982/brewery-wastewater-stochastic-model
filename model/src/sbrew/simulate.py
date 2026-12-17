@@ -142,7 +142,11 @@ def masking_surface(L, dt, rate, kappas, per_day):
 def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None = None,
         dt_min: float | None = None, opt_over: dict | None = None, mass_profile: str = "rect",
         keep_series: bool = False, kappas=None, structure: str = "M0", sp: dict | None = None,
-        return_L: bool = False, calendar: str | None = None) -> Dict[str, dict]:
+        return_L: bool = False, calendar: str | None = None, thr_structure: str | None = None) -> Dict[str, dict]:
+    """One trajectory of all scenarios. `thr_structure` (default None): structure whose nominal design load defines the
+    fixed threshold of family C; by default the threshold of the evaluated structure is used. With a value that differs
+    from `structure`, the same absolute threshold (kg COD/h) can be applied to several structures; tank volumes and
+    set-points are still those of the evaluated structure."""
     cfg = brewery_config(config, calendar)
     sim = _PAR["simulation"]
     opt = dict(_SC["options"]); opt.update(opt_over or {})
@@ -157,6 +161,11 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
     sp = sp or struct_mid(structure)
     ev = build_events(config, th, seed, structure, sp, horizon_h, calendar)
     design = nominal_design(config, structure, dtm, extra_conc_gL=float(sp.get("extra_conc_gL", 0.0)), calendar=calendar)
+    if thr_structure in (None, structure):
+        design_thr = design
+    else:
+        design_thr = nominal_design(config, thr_structure, dtm, calendar=calendar,
+                                    extra_conc_gL=float(sp.get("extra_conc_gL", 0.0)) if STRUCTURES[thr_structure].get("extra") else 0.0)
     t_lo, t_hi = 24.0 * sim["warmup_d"], horizon_h
     tr = ev.transfers
     inb = (tr[:, 0] >= t_lo) & (tr[:, 0] < t_hi) if len(tr) else np.zeros(0, bool)   # batches packaged inside the window
@@ -255,13 +264,15 @@ def run(config: str, th: Dict[str, float], seed, scenarios: Iterable[str] | None
                 res[f"{kk}_k{k}"] = v
             qe = (Qw > k * refA["Qrate"] * dt)
             res[f"HCEP_day_k{k}"] = float(qe[: (len(qe) // per_day) * per_day].reshape(-1, per_day).any(axis=1).mean())
-        eC = ind.exceedance_many(Lw, dt, [k * design["L_kgh"] for k in kbc], per_day)
+        eC = ind.exceedance_many(Lw, dt, [k * design_thr["L_kgh"] for k in kbc], per_day)
         for k, e in zip(kbc, eC):              # family C (fixed nominal design load)
             for kk, v in e.items():
                 res[f"C_{kk}_k{k}"] = v
+        if design_thr is not design:
+            res["C_thr_L_kgh"] = design_thr["L_kgh"]       # only when the threshold comes from another structure
         if s in SURF_SCEN:
             res["_surfA"] = masking_surface(Lw, dt, refA["Lrate"], kappas, per_day)
-            res["_surfC"] = masking_surface(Lw, dt, design["L_kgh"], kappas, per_day)
+            res["_surfC"] = masking_surface(Lw, dt, design_thr["L_kgh"], kappas, per_day)
         if return_L:
             res["_Lw"] = Lw
         # benchmark descriptors (S0 only is used)

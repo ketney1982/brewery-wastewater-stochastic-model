@@ -200,6 +200,10 @@ def run_design(config: str, K: int, R: int, base: int = 20261215, scenarios: Ite
     simulate.nominal_design(config, kw.get("structure", "M0"), kw.get("dt_min") or 15.0,
                             extra_conc_gL=float(kw.get("extra_conc_gL", 0.0)) if simulate.STRUCTURES[kw.get("structure", "M0")].get("extra") else 0.0,
                             calendar=kw.get("calendar"))   # computed once before forking
+    if kw.get("thr_structure"):
+        simulate.nominal_design(config, kw["thr_structure"], kw.get("dt_min") or 15.0,
+                                extra_conc_gL=float(kw.get("extra_conc_gL", 0.0)) if simulate.STRUCTURES[kw["thr_structure"]].get("extra") else 0.0,
+                                calendar=kw.get("calendar"))
     tasks = [(config, k, R, thetas[k], base, scenarios, kw, sps[k]) for k in range(K)]
     _single_thread_env()
     if checkpoint_dir is None:

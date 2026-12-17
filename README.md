@@ -11,10 +11,10 @@ The model is a discrete-event simulation of three virtual breweries (B1 small, B
 | `model/src/sbrew/` | Model package: events, discharge profiles, mixed tank and linear reservoir, scenarios, indicators, simulation, Monte Carlo driver |
 | `model/config/` | `breweries.yaml`, `parameters.yaml`, `scenarios.yaml`, `calendars.yaml` (alternative operating calendars) |
 | `model/tests/` | Verification tests (pytest) |
-| `model/*.py`, `model/*.sh` | Simulation, structural family, robustness cases, Morris screening, benchmarking, statistical analysis, industrial temporal validation, code for the figures (`make_figures.py`) |
-| `data/` | Secondary data extracted from publications (`extracted_data.csv`), data dictionary, licence register; `data/external_validation/`: frozen validation protocol and observed series |
+| `model/*.py`, `model/*.sh` | Simulation, structural family, robustness cases, Morris screening, benchmarking, statistical analysis, external temporal evaluation, code for the figures (`make_figures.py`) |
+| `data/` | Secondary data extracted from publications (`extracted_data.csv`), data dictionary, licence register; `data/external_validation/`: frozen evaluation protocol and observed series |
 | `results/Raw_Simulation/` | Run settings of every simulation run (`runs_metadata.csv`). The trajectory-level files (one row per trajectory and scenario, about 2 GB) are written here by the scripts but are not tracked by git (see `.gitignore`); `run_all.py` regenerates them with the fixed seeds |
-| `results/Statistical/`, `results/Sensitivity/`, `results/Benchmarking/`, `results/ExternalValidation/` | Summary statistics, Morris screening, benchmark comparisons, temporal validation |
+| `results/Statistical/`, `results/Sensitivity/`, `results/Benchmarking/`, `results/ExternalValidation/` | Summary statistics, Morris screening, benchmark comparisons, external temporal evaluation |
 | `docs/` | `PERFORMANCE.md`: profile, optimisations, equivalence evidence and timings |
 
 The trajectory-level files are Parquet files (written by the scripts) or gzip-compressed CSV files (`python model/run_all.py --export-only`); pandas reads them with `pd.read_parquet(path)` and `pd.read_csv(path)`.
@@ -27,13 +27,15 @@ The results of the article were generated with Python 3.11.16; the package versi
 pip install -r requirements.txt
 pytest -q model/tests            # verification tests
 python model/run_all.py --quick  # smoke run (K = 20, R = 5)
-python model/run_all.py          # full study: tests, simulations, statistical tables, CSV export and temporal validation. No total time has been measured for the final code; the measured components and the one projection are listed in docs/PERFORMANCE.md
+python model/run_all.py          # full study: tests, simulations, statistical tables, CSV export and external temporal evaluation. No total time has been measured for the final code; the measured components and the one projection are listed in docs/PERFORMANCE.md
 python model/make_figures.py     # figures of the article from results/ (see the script for the list)
-bash model/run_calendars.sh      # alternative operating calendars under M0 and M4 (K = 200, R = 10; 3.1-3.9 min per run with 14 processes)
+bash model/run_calendars.sh      # alternative operating calendars under M0 and M4 (K = 200, R = 10; 2.1-2.9 min per run with 14 processes)
 python model/analyze_calendars.py   # tables of the calendar runs in results/Statistical/
-python model/run_all.py --temporal-only   # temporal validation and its analyses (needs the exported CSV files of the main experiment)
-python model/run_external_validation.py                # industrial temporal validation (regenerates 4,000 S0 trajectories per configuration, then evaluates; cached by a hash key)
-python model/run_external_validation_sensitivity.py    # sensitivity analyses of the temporal validation (about 6 min with 12 processes; --skip-noise omits the noise runs)
+bash model/run_structural.sh      # structural family M0-M4, variants with water in the unrepresented streams, and the runs with one common absolute threshold (K = 200, R = 10)
+python model/analyze_common_threshold.py   # tables of the common-threshold runs in results/Statistical/
+python model/run_all.py --temporal-only   # external temporal evaluation and its analyses (needs the exported CSV files of the main experiment)
+python model/run_external_validation.py                # external temporal evaluation (regenerates 4,000 S0 trajectories per configuration, then evaluates; cached by a hash key)
+python model/run_external_validation_sensitivity.py    # sensitivity analyses of the external temporal evaluation (about 6 min with 12 processes; --skip-noise omits the noise runs)
 python model/run_external_validation_observation.py    # analyses of the compared quantities, structures M0-M4 and sampling protocols (--stage levelD or --stage structures runs one part)
 ```
 
