@@ -1,19 +1,19 @@
 config,criterion,value,threshold,unit,met
-B1,SE(median SCL) < 1 % of median,0.6143565236659635,1.0,%,True
+B1,SE(median SCL) < 1 % of median,0.6143565236659306,1.0,%,True
 B1,SE(median SFWC) < 1 % of median,0.3496544729912035,1.0,%,True
-B1,SE(median FWCOD) < 1 % of median,0.7884099959070258,1.0,%,True
+B1,SE(median FWCOD) < 1 % of median,0.7884099959070104,1.0,%,True
 B1,SE(mean TCEP_day_k2.0) < 0.01,9.63790871682441e-05,0.01,probability,True
 B1,SE(mean TRMI_k2.0) < 0.01,0.000548776341020489,0.01,probability,True
 B1,SE(median paired dTPAF15 S9-S0) < 0.05,0.029390677344043718,0.05,-,True
-B2,SE(median SCL) < 1 % of median,0.5917971036865933,1.0,%,True
+B2,SE(median SCL) < 1 % of median,0.5917971036865972,1.0,%,True
 B2,SE(median SFWC) < 1 % of median,0.3300959431513138,1.0,%,True
-B2,SE(median FWCOD) < 1 % of median,0.7297433257259113,1.0,%,True
+B2,SE(median FWCOD) < 1 % of median,0.7297433257258836,1.0,%,True
 B2,SE(mean TCEP_day_k2.0) < 0.01,0.00014415017010945978,0.01,probability,True
 B2,SE(mean TRMI_k2.0) < 0.01,0.000550060820780632,0.01,probability,True
-B2,SE(median paired dTPAF15 S9-S0) < 0.05,0.02363802910483383,0.05,-,True
-B3,SE(median SCL) < 1 % of median,0.76078709571665,1.0,%,True
+B2,SE(median paired dTPAF15 S9-S0) < 0.05,0.023638029104834403,0.05,-,True
+B3,SE(median SCL) < 1 % of median,0.7607870957166315,1.0,%,True
 B3,SE(median SFWC) < 1 % of median,0.36887497104256295,1.0,%,True
-B3,SE(median FWCOD) < 1 % of median,0.6623482969782919,1.0,%,True
+B3,SE(median FWCOD) < 1 % of median,0.662348296978255,1.0,%,True
 B3,SE(mean TCEP_day_k2.0) < 0.01,0.0001566939131452329,0.01,probability,True
 B3,SE(mean TRMI_k2.0) < 0.01,0.00016320187081032353,0.01,probability,True
-B3,SE(median paired dTPAF15 S9-S0) < 0.05,0.0180274630393125,0.05,-,True
+B3,SE(median paired dTPAF15 S9-S0) < 0.05,0.018027463039295546,0.05,-,True

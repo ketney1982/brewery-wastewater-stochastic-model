@@ -4,11 +4,12 @@ attribution -> sensitivity -> flow peaks -> benchmark -> statistics -> CSV expor
 validation and its post hoc analyses, which read the exported CSV files of the main experiment).
 Measured cost with SBREW_PROCESSES=14 on a 16-thread workstation: main Monte Carlo (K = 2000, R = 20, three configurations) 67 min; each run of the structural family
 or of the unrepresented-load variants (K = 200, R = 10) 3.5-4.2 min; each robustness case (K = 100, R = 10) 1.4-3.5 min; benchmark and statistical steps a few minutes in total;
-CSV export about 15 min (see `timings` in results/Raw_Simulation/mc_*_metadata.json). The worker count is set with the environment variable SBREW_PROCESSES (default 2);
+CSV export about 15 min with the serial version that those measurements used (see `timings` in results/Raw_Simulation/mc_*_metadata.json); the export now
+uses SBREW_PROCESSES worker processes (on a 96-vCPU cloud VM: 86 s with 96 processes against about 29 min serial). The worker count is set with the environment variable SBREW_PROCESSES (default 2);
 the compute-bound steps scale roughly with it (not measured with 2 processes).
 The structural runs with one common absolute threshold (the last eight runs of model/run_structural.sh, K = 200, R = 10) took 3.1-4.1 min each (SBREW_PROCESSES=14).
 The alternative calendars (model/run_calendars.sh: three calendars under M0 and M4, K = 200, R = 10) took 2.1-2.9 min per run
-(measured with Python 3.11.16, the optimised code with Numba and SBREW_PROCESSES=14; 6 runs). The temporal validation was measured with 12 processes:
+(measured with Python 3.11.16, the optimised code with Numba and SBREW_PROCESSES=14; 6 runs). The temporal validation was measured with 12 processes (its worker count now follows SBREW_PROCESSES, and is 12 if that is not set):
 regeneration and evaluation of the frozen protocol 34-55 s per configuration, sensitivity analyses about 6 min; the analyses of the compared
 quantities (observation operators, structures M0-M4, sampling protocols) have the measured time given in docs/PERFORMANCE.md.
 Times measured with the original code are marked as such in docs/PERFORMANCE.md; the 39 min given there for the optimised main

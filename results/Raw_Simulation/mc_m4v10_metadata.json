@@ -1,0 +1,38 @@
+{
+  "K": 200,
+  "R": 10,
+  "configs": [
+    "B1",
+    "B2",
+    "B3"
+  ],
+  "tag": "m4v10",
+  "base": 20261215,
+  "processes": null,
+  "dt": null,
+  "duration_mode": null,
+  "beta": null,
+  "mass_profile": "rect",
+  "prior": "uniform",
+  "dependence": "independent",
+  "eq_residence": null,
+  "scenarios": null,
+  "structure": "M4",
+  "calendar": null,
+  "threshold_structure": null,
+  "extra_conc": 10.0,
+  "checkpoint_dir": null,
+  "chunk": 25,
+  "python": "3.11.16 (main, Sep 29 2026, 14:59:26) [Clang 22.1.3 ]",
+  "numpy": "2.4.6",
+  "pandas": "2.3.3",
+  "scipy": "1.17.1",
+  "platform": "Linux-6.1.0-57-cloud-amd64-x86_64-with-glibc2.36",
+  "started": "2026-12-17 11:44:17",
+  "timings": {
+    "B1": 4.7,
+    "B2": 4.7,
+    "B3": 7.2
+  },
+  "finished": "2026-12-17 11:44:34"
+}

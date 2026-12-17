@@ -54,9 +54,9 @@ The whole study (`python model/run_all.py`: tests, main experiment, structural f
 | | A. Own computer | B. Google Cloud (96 vCPU VM) |
 |---|---|---|
 | Main experiment (K = 2000, R = 20, B1-B3) | 67 min (laptop, 14 processes) | 3.75 min of compute, about 5 min including VM start and transfer |
-| Full study (`run_all.py`) | about 3.5-4.5 h (sum of the component times measured with 14 processes; the total was not measured) | @@FULL_TIME@@ |
+| Full study (`run_all.py`) | about 3.5-4.5 h (sum of the component times measured with 14 processes; the total was not measured) | **20 min** of compute, 22 min including VM start and transfer (measured 17 December 2026; 54 min before the CSV export and the temporal validation used all processes) |
 | You need | Python 3.11, bash, 16 GB RAM, 10 GB of disk | a Google account with billing, the `gcloud` CLI, Python 3 |
-| Cost | none | about 0.3 USD (main experiment), @@FULL_COST@@ |
+| Cost | none | about 0.3 USD (main experiment), about 1.4 USD (full study) |
 
 ### Route A: your own computer
 
@@ -109,4 +109,4 @@ See `CITATION.cff`. Please cite the article once it is published.
 
 ## Acknowledgements
 
-This research was supported by Google.org and the Google Cloud Research Credits program for the Gemini Academic Program.
+This research is with support from Google.org and the Google Cloud Research Credits program for the Gemini Academic Program.
