@@ -3,8 +3,8 @@ __pycache__/
 .pytest_cache/
 
 # Generated simulation data
-results/**/*.parquet
-/results/Raw_Simulation/**/*.csv.gz
+/results/**/*.parquet
+/results/**/*.csv.gz
 
 # Google Cloud runs: downloaded results and local settings (see cloud/README.md)
 cloud_runs/

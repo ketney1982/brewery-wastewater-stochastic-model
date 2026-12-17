@@ -13,12 +13,15 @@ The model is a discrete-event simulation of three virtual breweries (B1 small, B
 | `model/tests/` | Verification tests (pytest) |
 | `model/*.py`, `model/*.sh` | Simulation, structural family, robustness cases, Morris screening, benchmarking, statistical analysis, external temporal evaluation, code for the figures (`make_figures.py`) |
 | `data/` | Secondary data extracted from publications (`extracted_data.csv`), data dictionary, licence register; `data/external_validation/`: frozen evaluation protocol and observed series |
-| `results/Raw_Simulation/` | Run settings of every simulation run (`runs_metadata.csv`). The trajectory-level files (one row per trajectory and scenario, about 2 GB) are written here by the scripts but are not tracked by git (see `.gitignore`); `run_all.py` regenerates them with the fixed seeds |
-| `results/Statistical/`, `results/Sensitivity/`, `results/Benchmarking/`, `results/ExternalValidation/` | Summary statistics, Morris screening, benchmark comparisons, external temporal evaluation |
+| `results/` | Summary tables, representative cycles, and selected run metadata |
 | `docs/` | `PERFORMANCE.md`: profile, optimisations, equivalence evidence and timings |
-| `cloud/` | Launcher and VM scripts to run the study on Google Compute Engine (`cloud/README.md`) |
+| `cloud/` | Launcher and VM scripts to run the study on Google Compute Engine |
 
-The trajectory-level files are Parquet files (written by the scripts) or gzip-compressed CSV files (`python model/run_all.py --export-only`); pandas reads them with `pd.read_parquet(path)` and `pd.read_csv(path)`.
+## Results availability
+
+The repository includes summary tables and supporting CSVs. The `.gitignore` rules exclude generated Parquet and gzip-compressed CSV files because of their size. To reproduce the complete outputs, run the study [on your own computer](#route-a-your-own-computer) or [on Google Cloud](#route-b-google-cloud). To request a copy of the complete results, contact the author, [Ketney Otto](https://github.com/ketney1982).
+
+The scripts create `results/` and write run metadata and trajectory-level files under `results/Raw_Simulation/`. The trajectory files are available as Parquet and gzip-compressed CSV. The remaining subdirectories contain representative cycles, summary statistics, sensitivity analyses, benchmarks and external validation results.
 
 ## Reproduction
 
@@ -42,7 +45,7 @@ python model/run_external_validation_observation.py    # analyses of the compare
 
 The worker count is set with the environment variable `SBREW_PROCESSES` (default 2; the timings above were measured with 14 and not with 2 processes). `run_simulation.py` has its own default of K = 1000; the main experiment of the article is run with `--K 2000` by `run_all.py`. The optional Numba package accelerates the mixed-tank kernel (`SBREW_NUMBA=0` disables it; see `docs/PERFORMANCE.md`). Figures use Fira Sans (`SBREW_FONT_DIR`, see `model/figures/figstyle.py`); without the font files DejaVu Sans is used.
 
-The scripts write their output as Parquet files in `results/`. The summary tables in this repository (`results/Statistical`, `results/Benchmarking`, `results/Sensitivity`, `results/Aggregated`) are CSV files converted from those Parquet files without changing any value; the trajectory-level files are not part of the repository. Seeds are fixed (`SeedSequence([20261215, configuration, k + 1, r])` for realisations; structural draws `SeedSequence([20261215, configuration, 0, 777])`), so a rerun reproduces the published numbers.
+The workflow exports Parquet outputs to CSV without changing their values. Seeds are fixed (`SeedSequence([20261215, configuration, k + 1, r])` for realisations and `SeedSequence([20261215, configuration, 0, 777])` for structural draws).
 
 ## Running the full study
 
@@ -75,7 +78,7 @@ The steps can also be run one at a time (see Reproduction). A step that fails st
 
 ### Route B: Google Cloud
 
-A virtual machine is created for each job (default `n2-highcpu-96`, 96 vCPU) and deleted when the job ends; nothing keeps running or billing between jobs. The launcher `cloud/sbrew_cloud.py` uses only the Python standard library. Details, safety limits and measured times: `cloud/README.md`.
+A virtual machine is created for each job (default `n2-highcpu-96`, 96 vCPU) and deleted when the job ends; nothing keeps running or billing between jobs. The launcher `cloud/sbrew_cloud.py` uses only the Python standard library.
 
 1. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install) and sign in: `gcloud auth login`.
 2. Use a project with an active billing account (create one in the [console](https://console.cloud.google.com/), link billing, then `gcloud config set project PROJECT_ID`).
@@ -98,7 +101,7 @@ A virtual machine is created for each job (default `n2-highcpu-96`, 96 vCPU) and
 
 The values in `data/extracted_data.csv` are numbers taken from published sources. Each row gives the source, the exact location in the source and the licence (`data/License_Register.csv`). The original documents are not redistributed.
 
-Code: MIT licence (`LICENSE`). Data in `data/` and `results/`: CC BY 4.0 (`LICENSE-DATA`).
+The code is licensed under MIT (`LICENSE`). Input data and generated results are licensed under CC BY 4.0 (`LICENSE-DATA`).
 
 ## Citation
 
